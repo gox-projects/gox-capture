@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gxcap"
+version = "0.1.0"
+description = "跨平台桌面窗口探测 / 截图 / 录屏 / GIF CLI 工具"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+  "Pillow>=9.0",
+]
+
+[project.scripts]
+gxcap = "gxcap.cli:main"
+
+[tool.setuptools]
+packages = ["gxcap", "gxcap.platform"]
