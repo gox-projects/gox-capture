@@ -183,7 +183,18 @@
     scrollbar-width:thin; scrollbar-color:var(--border) transparent; }
   #shot-img { display:block; max-width:100%; height:auto; border-radius:2px;
     box-shadow:var(--shadow); user-select:none; -webkit-user-drag:none; }
+  /* 探测模式：浏览器 DevTools 风格的十字准星光标（青色准星 + 中心方框） */
+  #shot-img.probing {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cg fill='none' stroke='%235eead4' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M15 3v7M15 20v7M3 15h7M20 15h7'/%3E%3Crect x='10' y='10' width='10' height='10' rx='1'/%3E%3C/g%3E%3Ccircle cx='15' cy='15' r='1.5' fill='%235eead4'/%3E%3C/svg%3E") 15 15, crosshair;
+  }
   #overlay { position:absolute; left:0; top:0; pointer-events:none; z-index:2; }
+  /* 探测 hover：实时跟随鼠标的淡色高亮 */
+  .hover-hl { position:absolute; border:1px solid var(--accent); border-radius:2px;
+    background:rgba(94,234,212,.16); box-shadow:0 0 0 1px rgba(94,234,212,.2), inset 0 0 22px rgba(94,234,212,.08); }
+  .hover-hl .lbl { position:absolute; top:-21px; left:-1px; background:var(--accent); color:#052e2b;
+    padding:2px 7px; font:600 10px/1.5 var(--mono); white-space:nowrap; border-radius:5px 5px 5px 0; }
+  /* 点击锁定：四周暗化蒙层，挖空选中区 */
+  .dimmer { position:absolute; background:rgba(6,10,18,.6); pointer-events:none; }
   .hl { position:absolute; border:1.5px solid var(--hl); border-radius:3px;
     background:rgba(251,113,133,.12); box-shadow:0 0 0 1px rgba(251,113,133,.25), 0 0 24px rgba(251,113,133,.15); }
   .hl::before, .hl::after { content:""; position:absolute; width:7px; height:7px; border:1.5px solid var(--hl); }
@@ -275,9 +286,9 @@
           </button>
         </div>
         <span class="pane-tools">
-          <button class="tool-btn" id="pick-btn" title="点击截图中的元素即可选中对应节点">
+          <button class="tool-btn" id="pick-btn" title="开启探测模式：鼠标变成准星，移到元素上即高亮，点击锁定并高亮遮罩">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg>
-            <span id="pick-label">拾取</span>
+            <span id="pick-label">探测</span>
           </button>
         </span>
       </div>
@@ -318,7 +329,7 @@ const img      = document.getElementById('shot-img');
 const overlay  = document.getElementById('overlay');
 const wrap     = document.getElementById('shot-wrap');
 const pickBtn  = document.getElementById('pick-btn');
-let selected = null, picking = false;
+let selected = null, picking = false, hovered = null, probeLocked = false;
 
 const ICON_CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
 const ICON_NODE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>';
@@ -389,7 +400,7 @@ function row(e, depth) {
     r.textContent = `${Math.round(e.rect.w)}×${Math.round(e.rect.h)}`;
     div.appendChild(r);
   }
-  div.onclick = () => select(e.index);
+  div.onclick = () => { probeLocked = false; select(e.index); };
   treeEl.appendChild(div);
   for (const c of e.children) row(c, depth + 1);
 }
@@ -466,9 +477,7 @@ if (DOC.warnings && DOC.warnings.length)
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 9v5M12 17v.5"/></svg>${esc(w)}</div>`).join('');
 
 function imgScale() { return img.clientWidth / (VIEW.w || 1); }
-function drawOverlay() {
-  overlay.innerHTML = '';
-  if (!selected || !selected.rect || !IMG_DATA) return;
+function overlayBox() {
   const s = imgScale();
   const off = img.getBoundingClientRect(), wbx = wrap.getBoundingClientRect();
   const cs = getComputedStyle(wrap);
@@ -476,19 +485,39 @@ function drawOverlay() {
   overlay.style.top   = (off.top  - wbx.top  + wrap.scrollTop  + parseFloat(cs.paddingTop))  + 'px';
   overlay.style.width  = (VIEW.w * s) + 'px';
   overlay.style.height = (VIEW.h * s) + 'px';
-  if (selected.clip) {
+  return s;
+}
+function addHl(e, cls, s) {
+  const r = e.rect, hl = document.createElement('div'); hl.className = cls;
+  hl.style.cssText = `left:${r.x*s}px;top:${r.y*s}px;width:${r.w*s}px;height:${r.h*s}px`;
+  const lbl = document.createElement('div'); lbl.className = 'lbl';
+  lbl.textContent = `${e.kind}${e.name?'#'+e.name:''}  ${Math.round(r.w)}×${Math.round(r.h)}`;
+  hl.appendChild(lbl); overlay.appendChild(hl);
+}
+function drawOverlay() {
+  overlay.innerHTML = '';
+  if (!IMG_DATA) return;
+  const s = overlayBox();
+  const W = VIEW.w * s, H = VIEW.h * s;
+  // 点击锁定：四周暗化蒙层，挖空选中区
+  if (probeLocked && selected && selected.rect) {
+    const r = selected.rect, x = r.x*s, y = r.y*s, w = r.w*s, h = r.h*s;
+    const dim = (l,t,dw,dh) => { if (dw<=0||dh<=0) return;
+      const d = document.createElement('div'); d.className='dimmer';
+      d.style.cssText=`left:${l}px;top:${t}px;width:${dw}px;height:${dh}px`; overlay.appendChild(d); };
+    dim(0,0,W,y); dim(0,y+h,W,H-y-h); dim(0,y,x,h); dim(x+w,y,W-x-w,h);
+  }
+  if (selected && selected.clip) {
     const c = selected.clip, cl = document.createElement('div'); cl.className = 'clip-hl';
     cl.style.cssText = `left:${c.x*s}px;top:${c.y*s}px;width:${c.w*s}px;height:${c.h*s}px`;
     overlay.appendChild(cl);
   }
-  const r = selected.rect, hl = document.createElement('div'); hl.className = 'hl';
-  hl.style.cssText = `left:${r.x*s}px;top:${r.y*s}px;width:${r.w*s}px;height:${r.h*s}px`;
-  const lbl = document.createElement('div'); lbl.className = 'lbl';
-  lbl.textContent = `${selected.kind}${selected.name?'#'+selected.name:''}  ${Math.round(r.w)}×${Math.round(r.h)}`;
-  hl.appendChild(lbl); overlay.appendChild(hl);
+  if (selected && selected.rect) addHl(selected, 'hl', s);
+  // 探测 hover：淡色高亮跟随鼠标（不重复高亮选中元素）
+  if (picking && hovered && hovered.rect && hovered !== selected) addHl(hovered, 'hover-hl', s);
 }
 
-/* 拾取 */
+/* 探测拾取 */
 function hitTest(x, y, nodes = DOC.tree) {
   let best = null;
   for (const n of nodes) {
@@ -499,22 +528,54 @@ function hitTest(x, y, nodes = DOC.tree) {
   }
   return best;
 }
+function pt(ev) {
+  const box = img.getBoundingClientRect(), s = imgScale();
+  return { x:(ev.clientX-box.left)/s, y:(ev.clientY-box.top)/s };
+}
+// 鼠标移动：实时高亮 hover 元素（DevTools 探测手感）
+img.onmousemove = ev => {
+  if (!picking) return;
+  const p = pt(ev), el = hitTest(p.x, p.y);
+  if (el !== hovered) { hovered = el; drawOverlay(); }
+};
+img.onmouseleave = () => { if (hovered) { hovered = null; drawOverlay(); } };
+// 点击：锁定选中 + 暗化蒙层
 img.onclick = ev => {
   if (!picking) return;
-  const box = img.getBoundingClientRect();
-  const x = (ev.clientX - box.left) / imgScale(), y = (ev.clientY - box.top) / imgScale();
-  const el = hitTest(x, y);
-  if (el) { select(el.index); switchTab('props'); }
-  else toast('该坐标下没有元素');
+  const p = pt(ev), el = hitTest(p.x, p.y);
+  if (el) {
+    probeLocked = true;
+    select(el.index);
+    picking = false; hovered = null;
+    img.classList.remove('probing');
+    pickBtn.classList.remove('on');
+    document.getElementById('pick-label').textContent = '探测';
+    drawOverlay();
+    toast(`已锁定 <${el.kind}>${el.name?'#'+el.name:''}，属性面板已更新`);
+  } else toast('该坐标下没有元素');
 };
 pickBtn.onclick = () => {
-  if (!IMG_DATA) { toast('无截图可拾取'); return; }
-  picking = !picking;
-  pickBtn.classList.toggle('on', picking);
-  document.getElementById('pick-label').textContent = picking ? '拾取中…' : '拾取';
-  img.style.cursor = picking ? 'crosshair' : 'default';
-  if (picking) switchTab('shot');
+  if (!IMG_DATA) { toast('无截图可探测'); return; }
+  if (!picking) {
+    switchTab('shot');
+    picking = true; probeLocked = false; hovered = null;
+    pickBtn.classList.add('on');
+    document.getElementById('pick-label').textContent = '探测中…';
+    img.classList.add('probing');
+    drawOverlay();
+    toast('移动鼠标探测元素，点击锁定');
+  } else {
+    picking = false; hovered = null;
+    pickBtn.classList.remove('on');
+    document.getElementById('pick-label').textContent = '探测';
+    img.classList.remove('probing');
+    drawOverlay();
+  }
 };
+// Esc 退出探测
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && picking) pickBtn.onclick();
+});
 
 /* tabs / 搜索 / 展开折叠 */
 function switchTab(t) {
