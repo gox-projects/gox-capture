@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gxinspect — GoX 元素检查器</title>
+<style>
+  :root {
+    --bg: #1e1e1e; --panel: #252526; --panel2: #2d2d30; --border: #3e3e42;
+    --fg: #d4d4d4; --fg-dim: #858585; --accent: #4ec9b0; --accent2: #569cd6;
+    --sel: #094771; --hover: #2a2d2e; --warn: #ce9178; --tag: #569cd6;
+    --attr: #9cdcfe; --val: #ce9178; --num: #b5cea8; --hl: #f44747;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 12px/1.5 -apple-system, "Segoe UI", "SF Pro Text", sans-serif;
+               background: var(--bg); color: var(--fg); overflow: hidden; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  header { display: flex; align-items: center; gap: 12px; padding: 6px 12px;
+           background: var(--panel2); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  header .brand { font-weight: 600; color: var(--accent); font-size: 13px; }
+  header .meta { color: var(--fg-dim); }
+  header input { flex: 1; max-width: 320px; background: var(--bg); color: var(--fg);
+                 border: 1px solid var(--border); border-radius: 3px; padding: 4px 8px; outline: none; }
+  header input:focus { border-color: var(--accent2); }
+  header button { background: var(--panel); color: var(--fg); border: 1px solid var(--border);
+                  border-radius: 3px; padding: 4px 10px; cursor: pointer; }
+  header button:hover { background: var(--hover); }
+  header button.on { background: var(--sel); border-color: var(--accent2); }
+  main { flex: 1; display: flex; min-height: 0; }
+  .pane { display: flex; flex-direction: column; min-width: 0; }
+  #tree-pane { width: 42%; border-right: 1px solid var(--border); }
+  #side-pane { flex: 1; }
+  .tabs { display: flex; background: var(--panel2); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .tab { padding: 6px 14px; color: var(--fg-dim); cursor: pointer; border-bottom: 2px solid transparent; }
+  .tab.active { color: var(--fg); border-bottom-color: var(--accent); }
+  .tabbody { flex: 1; overflow: auto; display: none; }
+  .tabbody.active { display: block; }
+  .tree { padding: 6px 0; font-family: "SF Mono", Menlo, Consolas, monospace; }
+  .row { display: flex; align-items: center; padding: 1px 8px; white-space: nowrap; cursor: default; }
+  .row:hover { background: var(--hover); }
+  .row.sel { background: var(--sel); }
+  .row.hidden { display: none; }
+  .tw { width: 14px; flex-shrink: 0; color: var(--fg-dim); cursor: pointer; text-align: center; }
+  .tag { color: var(--tag); }
+  .text-node { color: var(--fg-dim); font-style: italic; }
+  .name { color: var(--accent); margin-left: 6px; }
+  .txt { color: var(--val); margin-left: 6px; }
+  .rect { color: var(--fg-dim); margin-left: auto; padding-left: 16px; font-size: 11px; }
+  .props { padding: 8px 12px; font-family: "SF Mono", Menlo, Consolas, monospace; }
+  .props h3 { font-size: 12px; color: var(--fg-dim); font-weight: 500; margin: 12px 0 4px;
+              border-bottom: 1px solid var(--border); padding-bottom: 3px; }
+  .kv { display: flex; gap: 8px; padding: 1px 0; }
+  .kv .k { color: var(--attr); min-width: 110px; }
+  .kv .v { color: var(--val); word-break: break-all; }
+  .rectbox { display: flex; gap: 16px; padding: 4px 0; }
+  .rectbox .item { background: var(--panel); border: 1px solid var(--border); border-radius: 3px;
+                   padding: 4px 10px; }
+  .rectbox .item b { color: var(--num); font-weight: 500; }
+  #shot-wrap { position: relative; flex: 1; overflow: auto; background: #181818; padding: 10px; }
+  #shot-img { display: block; max-width: 100%; image-rendering: auto; user-select: none; }
+  #overlay { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .hl { position: absolute; border: 2px solid var(--hl); background: rgba(244,71,71,.12); }
+  .hl .lbl { position: absolute; top: -18px; left: -2px; background: var(--hl); color: #fff;
+             padding: 1px 5px; font-size: 10px; white-space: nowrap; border-radius: 2px 2px 0 0; }
+  .clip-hl { position: absolute; border: 1px dashed #569cd6; background: rgba(86,156,214,.06); }
+  .empty { color: var(--fg-dim); padding: 20px; text-align: center; }
+  .warn { color: var(--warn); padding: 6px 12px; background: rgba(206,145,120,.08);
+          border-bottom: 1px solid var(--border); font-size: 11px; }
+  .pick-hint { color: var(--accent); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="brand">◈ gxinspect</span>
+    <span class="meta" id="meta">—</span>
+    <input id="search" placeholder="搜索元素 / 属性 / 文本…" autocomplete="off">
+    <button id="pick-btn" title="点击截图中的元素即可选中对应节点">◎ 拾取</button>
+    <button id="expand-btn">展开全部</button>
+    <button id="collapse-btn">折叠全部</button>
+  </header>
+  <main>
+    <div class="pane" id="tree-pane">
+      <div class="tabs"><div class="tab active">元素</div></div>
+      <div class="tabbody active"><div class="tree" id="tree"></div></div>
+    </div>
+    <div class="pane" id="side-pane">
+      <div class="tabs">
+        <div class="tab active" data-t="props">属性</div>
+        <div class="tab" data-t="shot">截图</div>
+      </div>
+      <div class="tabbody active" id="tab-props"><div class="props" id="props"></div></div>
+      <div class="tabbody" id="tab-shot">
+        <div id="warns"></div>
+        <div id="shot-wrap"><div id="overlay"></div><img id="shot-img" style="display:none"></div>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+const DOC = /*__DOC__*/null;
+const IMG_DATA = /*__IMG__*/null;
+const VIEW = /*__VIEW__*/null;
+
+const treeEl = document.getElementById('tree');
+const propsEl = document.getElementById('props');
+const searchEl = document.getElementById('search');
+const metaEl = document.getElementById('meta');
+const img = document.getElementById('shot-img');
+const overlay = document.getElementById('overlay');
+const wrap = document.getElementById('shot-wrap');
+const pickBtn = document.getElementById('pick-btn');
+let selected = null;
+let picking = false;
+
+metaEl.textContent = `后端 ${DOC.backend} · ${DOC.node_count} 节点 · 视口 ${VIEW.w}×${VIEW.h}`;
+
+// 渲染元素树
+function kindLabel(e) {
+  if (e.kind === 'text') return `<span class="text-node">text "${esc(e.text)}"</span>`;
+  return `<span class="tag">&lt;${esc(e.kind)}&gt;</span>` +
+         (e.name ? `<span class="name">#${esc(e.name)}</span>` : '') +
+         (e.text ? `<span class="txt">${esc(e.text)}</span>` : '');
+}
+function esc(s) { return (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function row(e, depth) {
+  const div = document.createElement('div');
+  div.className = 'row'; div.dataset.index = e.index; div.dataset.depth = depth;
+  div.style.paddingLeft = (8 + depth * 16) + 'px';
+  const tw = document.createElement('span'); tw.className = 'tw';
+  if (e.children.length) { tw.textContent = '▾'; tw.onclick = ev => {
+      ev.stopPropagation(); expand(e.index, tw.textContent === '▾'); }; }
+  else tw.textContent = '·';
+  div.appendChild(tw);
+  const label = document.createElement('span'); label.innerHTML = kindLabel(e);
+  div.appendChild(label);
+  if (e.rect) {
+    const r = document.createElement('span'); r.className = 'rect';
+    r.textContent = `${Math.round(e.rect.x)},${Math.round(e.rect.y)} ${Math.round(e.rect.w)}×${Math.round(e.rect.h)}`;
+    div.appendChild(r);
+  }
+  div.onclick = () => select(e.index);
+  treeEl.appendChild(div);
+  for (const c of e.children) row(c, depth + 1);
+}
+function buildTree() { treeEl.innerHTML=''; for (const e of DOC.tree) row(e, 0); }
+
+function findEl(index, nodes = DOC.tree) {
+  for (const n of nodes) { if (n.index === index) return n; const f = findEl(index, n.children); if (f) return f; }
+  return null;
+}
+function allRows() { return [...treeEl.querySelectorAll('.row')]; }
+
+function expand(index, collapse) {
+  const el = findEl(index); if (!el) return;
+  // 找到该行及其所有后代行，按 depth 切换
+  const rows = allRows();
+  const start = rows.findIndex(r => +r.dataset.index === index);
+  if (start < 0) return;
+  const baseDepth = +rows[start].dataset.depth;
+  for (let i = start; i < rows.length; i++) {
+    const d = +rows[i].dataset.depth;
+    if (i > start && d <= baseDepth) break;
+    if (collapse || i === start) rows[i].style.display = 'none';
+    else rows[i].style.display = '';
+    if (i === start) rows[i].querySelector('.tw').textContent = collapse ? '▸' : '▾';
+  }
+}
+
+function select(index) {
+  selected = findEl(index); if (!selected) return;
+  allRows().forEach(r => r.classList.toggle('sel', +r.dataset.index === index));
+  renderProps(selected); drawOverlay();
+}
+
+function rectHTML(title, r) {
+  if (!r) return '';
+  return `<h3>${title}</h3><div class="rectbox">
+    <div class="item">x <b>${r.x}</b></div><div class="item">y <b>${r.y}</b></div>
+    <div class="item">w <b>${r.w}</b></div><div class="item">h <b>${r.h}</b></div></div>`;
+}
+function renderProps(e) {
+  let h = `<h3>节点</h3>
+    <div class="kv"><span class="k">id</span><span class="v">${esc(e.id)}</span></div>
+    <div class="kv"><span class="k">kind</span><span class="v">${esc(e.kind)}</span></div>`;
+  if (e.parent) h += `<div class="kv"><span class="k">parent</span><span class="v">${esc(e.parent)}</span></div>`;
+  if (e.name) h += `<div class="kv"><span class="k">gx-name</span><span class="v">${esc(e.name)}</span></div>`;
+  if (e.text) h += `<div class="kv"><span class="k">text</span><span class="v">${esc(e.text)}</span></div>`;
+  h += rectHTML('布局 rect (CSS px)', e.rect);
+  h += rectHTML('裁剪 clip', e.clip);
+  h += `<h3>属性 props (${Object.keys(e.props).length})</h3>`;
+  for (const [k,v] of Object.entries(e.props))
+    h += `<div class="kv"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`;
+  if (!Object.keys(e.props).length) h += `<div class="empty">无属性</div>`;
+  propsEl.innerHTML = h;
+}
+
+// 截图 + 叠加高亮
+if (IMG_DATA) { img.src = IMG_DATA; img.style.display = 'block'; }
+const warns = document.getElementById('warns');
+if (DOC.warnings && DOC.warnings.length)
+  warns.innerHTML = DOC.warnings.map(w => `<div class="warn">⚠ ${esc(w)}</div>`).join('');
+
+function imgScale() { return img.clientWidth / (VIEW.w || 1); }
+function drawOverlay() {
+  overlay.innerHTML = '';
+  if (!selected || !selected.rect || !IMG_DATA) return;
+  const s = imgScale();
+  const off = img.getBoundingClientRect();
+  const wbx = wrap.getBoundingClientRect();
+  const left = off.left - wbx.left + wrap.scrollLeft + 10;
+  const top = off.top - wbx.top + wrap.scrollTop + 10;
+  overlay.style.left = left + 'px'; overlay.style.top = top + 'px';
+  overlay.style.width = (VIEW.w * s) + 'px'; overlay.style.height = (VIEW.h * s) + 'px';
+  if (selected.clip) {
+    const c = selected.clip, cl = document.createElement('div');
+    cl.className = 'clip-hl';
+    cl.style.cssText = `left:${c.x*s}px;top:${c.y*s}px;width:${c.w*s}px;height:${c.h*s}px`;
+    overlay.appendChild(cl);
+  }
+  const r = selected.rect, hl = document.createElement('div');
+  hl.className = 'hl';
+  hl.style.cssText = `left:${r.x*s}px;top:${r.y*s}px;width:${r.w*s}px;height:${r.h*s}px`;
+  const lbl = document.createElement('div'); lbl.className = 'lbl';
+  lbl.textContent = `${selected.kind}${selected.name?'#'+selected.name:''} ${Math.round(r.w)}×${Math.round(r.h)}`;
+  hl.appendChild(lbl); overlay.appendChild(hl);
+}
+
+function hitTest(x, y, nodes = DOC.tree, best = null) {
+  for (const n of nodes) {
+    if (n.rect && x >= n.rect.x && x <= n.rect.x+n.rect.w && y >= n.rect.y && y <= n.rect.y+n.rect.h) {
+      // 面积最小者最精确
+      if (!best || n.rect.w*n.rect.h < best.rect.w*best.rect.h) { best = hitTest(x, y, n.children, n); }
+    }
+  }
+  return best;
+}
+img.onclick = ev => {
+  if (!picking) return;
+  const box = img.getBoundingClientRect();
+  const x = (ev.clientX - box.left) / imgScale();
+  const y = (ev.clientY - box.top) / imgScale();
+  const el = hitTest(x, y);
+  if (el) { select(el.index); switchTab('props'); }
+  else alert('该坐标下没有元素');
+};
+pickBtn.onclick = () => { picking = !picking; pickBtn.classList.toggle('on', picking);
+  pickBtn.textContent = picking ? '◎ 拾取中…' : '◎ 拾取'; img.style.cursor = picking ? 'crosshair' : 'default'; };
+img.style.cursor = 'default';
+
+function switchTab(t) {
+  // 只切换右侧面板的 tab，左侧元素树 tab 不受影响
+  document.querySelectorAll('#side-pane .tab[data-t]').forEach(x =>
+    x.classList.toggle('active', x.dataset.t === t));
+  document.querySelectorAll('#side-pane .tabbody').forEach(x => x.classList.remove('active'));
+  document.getElementById('tab-'+t).classList.add('active');
+  if (t === 'shot') drawOverlay();
+}
+document.querySelectorAll('#side-pane .tab[data-t]').forEach(t => t.onclick = () => switchTab(t.dataset.t));
+
+searchEl.oninput = () => {
+  const q = searchEl.value.toLowerCase();
+  const rows = allRows();
+  rows.forEach(r => {
+    const e = findEl(+r.dataset.index);
+    const hay = `${e.kind} ${e.name} ${e.text} ${JSON.stringify(e.props)}`.toLowerCase();
+    r.classList.toggle('hidden', !hay.includes(q));
+  });
+};
+document.getElementById('expand-btn').onclick = () => allRows().forEach(r => { r.style.display=''; const tw=r.querySelector('.tw'); if(tw.textContent==='▸') tw.textContent='▾'; });
+document.getElementById('collapse-btn').onclick = () => allRows().forEach((r,i) => { if(i>0) r.style.display='none'; });
+
+buildTree();
+if (DOC.tree.length) select(DOC.tree[0].index);
+</script>
+</body>
+</html>

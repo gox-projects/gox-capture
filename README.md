@@ -22,6 +22,15 @@
 
 而且 Rust 版是单个静态二进制，用户无需安装 Python/Pillow，与 GoX 的 Rust 后端共用工具链。
 
+## 仓库里的两个工具
+
+| 工具 | 二进制 | 作用 |
+|---|---|---|
+| **gxcap** | `gxcap` | 探测桌面窗口位置 + 截图 / 录视频 / GIF（操作系统桌面层） |
+| **gxinspect** | `gxinspect` | DevTools 风格查看 GX 应用元素树 + 属性 + 截图叠加高亮（GX 语义层） |
+
+`gxinspect` 读 probe 快照 JSON，起本地服务在浏览器打开类 DevTools 页面：左侧元素树（展开/折叠/搜索）、右侧属性面板（id/kind/name/text/props/rect/clip）、截图叠加选中元素的红色高亮框、点击截图区域反查元素（拾取）。详见下方「元素检查器」章节。
+
 ## 能力
 
 | 能力 | 命令 | 说明 |
@@ -108,13 +117,40 @@ gxcap gif --rect 200,150,600,400 --duration 4 -o area.gif
 - **相对坐标** `--rel X,Y,W,H`：相对所选窗口左上角，需配合窗口选择器。
 - 三者都不给 → 全屏。
 
+## 元素检查器 gxinspect（DevTools 风格）
+
+用来 debug GX 应用的**元素结构、布局、样式**——类似浏览器控制台的 Elements 面板。数据来自 `gox-probe` 产出的**含树快照 JSON**（`-with_tree`），不侵入运行中的应用。
+
+```bash
+# 1. 用 gox-probe 生成含树快照（在 gox / gox-sample 仓库）
+gox-probe snapshot -backend skia -scene scene.json -png shot.png -out snap.json -with_tree
+# 真实 app 的 offscreen 产物也自带 tree（<app>-gpu.json）
+
+# 2. 用 gxinspect 打开（自动开浏览器）
+gxinspect snap.json
+# 默认 http://127.0.0.1:4777/；可 --port 5000 --bind 0.0.0.0 --no-open
+# FlowResult 多快照时用 --label after 指定
+```
+
+页面能力：
+
+- **元素树**：`kind` / `gx-name` / 文本 / 实时坐标尺寸，展开折叠、搜索过滤。
+- **属性面板**：id、parent、gx-name、text、`props`（样式/属性键值）、`rect` 布局盒、`clip` 裁剪盒。
+- **截图叠加**：点元素 → 截图上画红色高亮框 + 裁剪盒虚线框（需快照带 png）。
+- **拾取**：点「◎ 拾取」后点截图任意位置 → 反查并选中该坐标下的最精确元素。
+
+支持的快照 JSON 格式：单个 Snapshot、FlowResult（`snapshots` map）、裸 `TreeNode` 数组。`--json` 可直接输出归一化树供脚本消费。
+
 ## 验证
 
 ```bash
-# Rust 版：单元测试 + Xvfb 端到端
-cd rust && cargo test --offline && bash tests/e2e.sh
+# Rust 版：单元测试 + 两套 Xvfb/浏览器端到端
+cd rust
+cargo test --offline
+bash tests/e2e.sh           # gxcap：窗口探测/截图/录视频/GIF
+bash tests/e2e_inspect.sh   # gxinspect：服务/元素树/高亮/拾取（需 playwright）
 # Python 版：单元测试 + Xvfb 端到端
 python3 -m unittest discover -s tests -v && bash tests/e2e_xvfb.sh
 ```
 
-端到端脚本会在 Xvfb 虚拟屏起真实 xterm 窗口，跑通窗口探测 → 定位 → 4 种截图 → 录视频 → 录 GIF，并校验产物（尺寸、帧数、编码）。两版探测结果已对齐（同一窗口均报 `120,80 484x316`）。
+端到端脚本会在 Xvfb 虚拟屏起真实 xterm 窗口，跑通窗口探测 → 定位 → 4 种截图 → 录视频 → 录 GIF，并校验产物（尺寸、帧数、编码）；元素检查器脚本用浏览器验证树/属性/高亮/拾取/搜索。两版探测结果已对齐（同一窗口均报 `120,80 484x316`）。

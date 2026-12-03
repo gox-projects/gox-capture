@@ -2,14 +2,8 @@
 //!
 //! 子命令：windows / locate / shot / record / gif / info
 //! 与 Python 版命令接口、JSON 输出、坐标语义完全兼容。
-mod model;
-mod platform;
-mod capture;
-mod detection {
-    pub use crate::platform::detection::*;
-}
-
-use platform::{detect, resolve_window, WindowBackend};
+use gxcap::platform::{detect, resolve_window, WindowBackend};
+use gxcap::platform::detection;
 
 const VERSION: &str = "0.2.0";
 
@@ -166,18 +160,18 @@ fn cmd_locate(a: &Args, b: &dyn WindowBackend) -> Result<(), String> {
     Ok(())
 }
 
-fn target_of(a: &Args, b: &dyn WindowBackend) -> Result<capture::Target, String> {
-    use model::parse_rect;
+fn target_of(a: &Args, b: &dyn WindowBackend) -> Result<gxcap::capture::Target, String> {
+    use gxcap::model::parse_rect;
     let rect = if a.rect.is_empty() { None } else { Some(parse_rect(&a.rect)?) };
     let rel = if a.rel.is_empty() { None } else { Some(parse_rect(&a.rel)?) };
-    capture::resolve_target(b, &a.window, a.pid, &a.wid, rect, rel)
+    gxcap::capture::resolve_target(b, &a.window, a.pid, &a.wid, rect, rel)
 }
 
 fn cmd_shot(a: &Args, b: &dyn WindowBackend) -> Result<(), String> {
     let t = target_of(a, b)?;
     let mut out = if a.output.is_empty() { default_output(&a.format) } else { a.output.clone() };
     if a.format == "jpg" && !out.ends_with(".jpg") && !out.ends_with(".jpeg") { out.push_str(".jpg"); }
-    let (w, h, bytes) = capture::screenshot(&t, &out)?;
+    let (w, h, bytes) = gxcap::capture::screenshot(&t, &out)?;
     let path = std::fs::canonicalize(&out).map(|p| p.to_string_lossy().to_string()).unwrap_or(out.clone());
     let v = serde_json::json!({
         "path": path,
@@ -192,7 +186,7 @@ fn cmd_shot(a: &Args, b: &dyn WindowBackend) -> Result<(), String> {
 fn cmd_record(a: &Args, b: &dyn WindowBackend) -> Result<(), String> {
     let t = target_of(a, b)?;
     let out = if a.output.is_empty() { default_output("mp4") } else { a.output.clone() };
-    let r = capture::record_video(&t, &out, a.duration, a.fps, !a.no_mouse)?;
+    let r = gxcap::capture::record_video(&t, &out, a.duration, a.fps, !a.no_mouse)?;
     let text = format!("已录制: {out}\n区域: {}  时长: {}s  {}fps  大小: {}",
         r.rect, r.duration, r.fps, human_size(r.bytes));
     emit(r.to_json(), a.json, &text);
@@ -202,7 +196,7 @@ fn cmd_record(a: &Args, b: &dyn WindowBackend) -> Result<(), String> {
 fn cmd_gif(a: &Args, b: &dyn WindowBackend) -> Result<(), String> {
     let t = target_of(a, b)?;
     let out = if a.output.is_empty() { default_output("gif") } else { a.output.clone() };
-    let r = capture::record_gif(&t, &out, a.duration, a.fps, a.width, !a.no_mouse)?;
+    let r = gxcap::capture::record_gif(&t, &out, a.duration, a.fps, a.width, !a.no_mouse)?;
     let text = format!("已录制 GIF: {out}\n区域: {}  时长: {}s  {}fps  大小: {}",
         r.rect, r.duration, r.fps, human_size(r.bytes));
     emit(r.to_json(), a.json, &text);

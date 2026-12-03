@@ -2,7 +2,7 @@
 name = "gxcap"
 version = "0.1.0"
 edition = "2021"
-description = "跨平台桌面窗口探测 / 截图 / 录屏 / GIF 工具（Rust）"
+description = "gxcap 桌面窗口探测/截图/录屏/GIF + gxinspect DevTools 风格元素检查器（Rust）"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

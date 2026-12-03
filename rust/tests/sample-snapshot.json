@@ -1,0 +1,125 @@
+{
+  "backend": "skia",
+  "frames": 1,
+  "tree": [
+    {
+      "id": "1",
+      "kind": "div",
+      "name": "root",
+      "props": {
+        "bg": "#0f172a",
+        "flex-direction": "column",
+        "height": "600",
+        "padding": "16",
+        "width": "800"
+      },
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 800,
+        "h": 600
+      },
+      "children": [
+        {
+          "id": "2",
+          "parent": "1",
+          "kind": "text",
+          "text": "Checkout",
+          "props": {
+            "color": "#e2e8f0",
+            "font-size": "24",
+            "font-weight": "700"
+          },
+          "rect": {
+            "x": 16,
+            "y": 16,
+            "w": 120,
+            "h": 32
+          }
+        },
+        {
+          "id": "3",
+          "parent": "1",
+          "kind": "div",
+          "name": "buyBtn",
+          "props": {
+            "bg": "#f43f5e",
+            "border-radius": "8",
+            "color": "#fff",
+            "height": "48",
+            "width": "160"
+          },
+          "rect": {
+            "x": 16,
+            "y": 64,
+            "w": 160,
+            "h": 48
+          }
+        },
+        {
+          "id": "4",
+          "parent": "1",
+          "kind": "div",
+          "name": "price",
+          "props": {
+            "color": "#fbbf24",
+            "font-size": "18"
+          },
+          "rect": {
+            "x": 16,
+            "y": 64,
+            "w": 484,
+            "h": 316
+          }
+        },
+        {
+          "id": "5",
+          "parent": "1",
+          "kind": "div",
+          "name": "footer",
+          "props": {
+            "bg": "#1e293b",
+            "height": "40"
+          },
+          "rect": {
+            "x": 0,
+            "y": 560,
+            "w": 800,
+            "h": 40
+          },
+          "clip": {
+            "x": 0,
+            "y": 0,
+            "w": 800,
+            "h": 600
+          },
+          "children": [
+            {
+              "id": "6",
+              "parent": "5",
+              "kind": "text",
+              "text": "© 2026 GoX",
+              "props": {
+                "color": "#94a3b8",
+                "font-size": "12"
+              },
+              "rect": {
+                "x": 16,
+                "y": 572,
+                "w": 90,
+                "h": 16
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "viewport": {
+    "x": 0,
+    "y": 0,
+    "w": 800,
+    "h": 600
+  },
+  "png": "sample-shot.png"
+}
