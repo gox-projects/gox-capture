@@ -1,284 +1,553 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>gxinspect — GoX 元素检查器</title>
 <style>
   :root {
-    --bg: #1e1e1e; --panel: #252526; --panel2: #2d2d30; --border: #3e3e42;
-    --fg: #d4d4d4; --fg-dim: #858585; --accent: #4ec9b0; --accent2: #569cd6;
-    --sel: #094771; --hover: #2a2d2e; --warn: #ce9178; --tag: #569cd6;
-    --attr: #9cdcfe; --val: #ce9178; --num: #b5cea8; --hl: #f44747;
+    --ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --mono: "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    --r: 9px;
+    --topbar-h: 54px;
+    --head-h: 42px;
+    --status-h: 28px;
+    --dur: .16s;
+  }
+  html[data-theme="dark"] {
+    --bg: #0b0e14; --panel: #10141c; --panel-2: #161b25; --panel-3: #1c2230;
+    --border: #252c3a; --border-soft: #1c2230;
+    --fg: #e6eaf2; --fg-2: #99a2b6; --fg-3: #5f687c;
+    --accent: #5eead4; --accent-2: #818cf8; --accent-dim: rgba(94,234,212,.13);
+    --sel: rgba(94,234,212,.13); --sel-bar: #5eead4; --hover: rgba(255,255,255,.045);
+    --tag: #7dd3fc; --tag-bg: rgba(125,211,252,.10); --name: #5eead4;
+    --val: #fbbf24; --num: #a3e635; --hl: #fb7185; --warn: #fbbf24;
+    --shadow: 0 8px 30px rgba(0,0,0,.45); --grid: rgba(255,255,255,.05);
+    --checker: #12161f;
+  }
+  html[data-theme="light"] {
+    --bg: #f4f6fa; --panel: #ffffff; --panel-2: #f0f3f8; --panel-3: #e6eaf2;
+    --border: #dce1eb; --border-soft: #e9edf4;
+    --fg: #1b2230; --fg-2: #5b6578; --fg-3: #929cab;
+    --accent: #0d9488; --accent-2: #6366f1; --accent-dim: rgba(13,148,136,.10);
+    --sel: rgba(13,148,136,.10); --sel-bar: #0d9488; --hover: rgba(20,30,50,.05);
+    --tag: #0284c7; --tag-bg: rgba(2,132,199,.09); --name: #0d9488;
+    --val: #b45309; --num: #4d7c0f; --hl: #e11d48; --warn: #b45309;
+    --shadow: 0 10px 30px rgba(20,30,50,.14); --grid: rgba(20,30,50,.05);
+    --checker: #eceff5;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; font: 12px/1.5 -apple-system, "Segoe UI", "SF Pro Text", sans-serif;
-               background: var(--bg); color: var(--fg); overflow: hidden; }
-  #app { display: flex; flex-direction: column; height: 100%; }
-  header { display: flex; align-items: center; gap: 12px; padding: 6px 12px;
-           background: var(--panel2); border-bottom: 1px solid var(--border); flex-shrink: 0; }
-  header .brand { font-weight: 600; color: var(--accent); font-size: 13px; }
-  header .meta { color: var(--fg-dim); }
-  header input { flex: 1; max-width: 320px; background: var(--bg); color: var(--fg);
-                 border: 1px solid var(--border); border-radius: 3px; padding: 4px 8px; outline: none; }
-  header input:focus { border-color: var(--accent2); }
-  header button { background: var(--panel); color: var(--fg); border: 1px solid var(--border);
-                  border-radius: 3px; padding: 4px 10px; cursor: pointer; }
-  header button:hover { background: var(--hover); }
-  header button.on { background: var(--sel); border-color: var(--accent2); }
-  main { flex: 1; display: flex; min-height: 0; }
-  .pane { display: flex; flex-direction: column; min-width: 0; }
-  #tree-pane { width: 42%; border-right: 1px solid var(--border); }
-  #side-pane { flex: 1; }
-  .tabs { display: flex; background: var(--panel2); border-bottom: 1px solid var(--border); flex-shrink: 0; }
-  .tab { padding: 6px 14px; color: var(--fg-dim); cursor: pointer; border-bottom: 2px solid transparent; }
-  .tab.active { color: var(--fg); border-bottom-color: var(--accent); }
-  .tabbody { flex: 1; overflow: auto; display: none; }
-  .tabbody.active { display: block; }
-  .tree { padding: 6px 0; font-family: "SF Mono", Menlo, Consolas, monospace; }
-  .row { display: flex; align-items: center; padding: 1px 8px; white-space: nowrap; cursor: default; }
-  .row:hover { background: var(--hover); }
-  .row.sel { background: var(--sel); }
-  .row.hidden { display: none; }
-  .tw { width: 14px; flex-shrink: 0; color: var(--fg-dim); cursor: pointer; text-align: center; }
-  .tag { color: var(--tag); }
-  .text-node { color: var(--fg-dim); font-style: italic; }
-  .name { color: var(--accent); margin-left: 6px; }
-  .txt { color: var(--val); margin-left: 6px; }
-  .rect { color: var(--fg-dim); margin-left: auto; padding-left: 16px; font-size: 11px; }
-  .props { padding: 8px 12px; font-family: "SF Mono", Menlo, Consolas, monospace; }
-  .props h3 { font-size: 12px; color: var(--fg-dim); font-weight: 500; margin: 12px 0 4px;
-              border-bottom: 1px solid var(--border); padding-bottom: 3px; }
-  .kv { display: flex; gap: 8px; padding: 1px 0; }
-  .kv .k { color: var(--attr); min-width: 110px; }
-  .kv .v { color: var(--val); word-break: break-all; }
-  .rectbox { display: flex; gap: 16px; padding: 4px 0; }
-  .rectbox .item { background: var(--panel); border: 1px solid var(--border); border-radius: 3px;
-                   padding: 4px 10px; }
-  .rectbox .item b { color: var(--num); font-weight: 500; }
-  #shot-wrap { position: relative; flex: 1; overflow: auto; background: #181818; padding: 10px; }
-  #shot-img { display: block; max-width: 100%; image-rendering: auto; user-select: none; }
-  #overlay { position: absolute; left: 0; top: 0; pointer-events: none; }
-  .hl { position: absolute; border: 2px solid var(--hl); background: rgba(244,71,71,.12); }
-  .hl .lbl { position: absolute; top: -18px; left: -2px; background: var(--hl); color: #fff;
-             padding: 1px 5px; font-size: 10px; white-space: nowrap; border-radius: 2px 2px 0 0; }
-  .clip-hl { position: absolute; border: 1px dashed #569cd6; background: rgba(86,156,214,.06); }
-  .empty { color: var(--fg-dim); padding: 20px; text-align: center; }
-  .warn { color: var(--warn); padding: 6px 12px; background: rgba(206,145,120,.08);
-          border-bottom: 1px solid var(--border); font-size: 11px; }
-  .pick-hint { color: var(--accent); }
+  html, body { margin:0; height:100%; overflow:hidden; }
+  body { font:13px/1.5 var(--ui); background:var(--bg); color:var(--fg);
+         -webkit-font-smoothing:antialiased; }
+  button, input { font:inherit; color:inherit; }
+  ::selection { background:var(--accent-dim); }
+
+  #app { display:flex; flex-direction:column; height:100%; }
+
+  /* ── 顶栏 ── */
+  .topbar { height:var(--topbar-h); flex-shrink:0; display:flex; align-items:center; gap:18px;
+    padding:0 16px; background:linear-gradient(180deg,var(--panel-2),var(--panel));
+    border-bottom:1px solid var(--border); }
+  .brand { display:flex; align-items:center; gap:10px; flex-shrink:0; }
+  .brand .logo { width:26px; height:26px; filter:drop-shadow(0 0 10px rgba(94,234,212,.35)); }
+  .brand-name { font-weight:650; font-size:15px; letter-spacing:.2px; }
+  .brand-tag { font:10px/1 var(--mono); letter-spacing:1px; color:var(--accent);
+    border:1px solid var(--accent-dim); background:var(--accent-dim); padding:4px 6px; border-radius:5px; }
+  .searchbox { position:relative; flex:1; max-width:440px; display:flex; align-items:center; gap:8px;
+    height:34px; padding:0 9px; border-radius:8px; background:var(--bg);
+    border:1px solid var(--border); transition:border-color var(--dur), box-shadow var(--dur); }
+  .searchbox:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-dim); }
+  .searchbox svg { width:15px; height:15px; color:var(--fg-3); flex-shrink:0; }
+  .searchbox input { flex:1; min-width:0; border:0; outline:0; background:transparent; }
+  .searchbox input::placeholder { color:var(--fg-3); }
+  .searchbox kbd { font:10px/1 var(--mono); color:var(--fg-3); border:1px solid var(--border);
+    border-radius:4px; padding:3px 5px; white-space:nowrap; }
+  .searchbox .clear { display:none; background:none; border:0; cursor:pointer; color:var(--fg-3);
+    padding:2px; line-height:0; }
+  .searchbox.has-val .clear { display:block; }
+  .searchbox.has-val kbd { display:none; }
+  .top-actions { margin-left:auto; display:flex; align-items:center; gap:8px; flex-shrink:0; }
+  .live-ind { display:flex; align-items:center; gap:7px; font-size:11.5px; color:var(--fg-2);
+    border:1px solid var(--border); border-radius:20px; padding:5px 10px; background:var(--panel); }
+  .live-ind .dot { width:7px; height:7px; border-radius:50%; background:var(--fg-3); }
+  .live-ind.is-live { color:var(--accent); border-color:var(--accent-dim); }
+  .live-ind.is-live .dot { background:var(--accent); animation:pulse 1.8s ease-out infinite; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 var(--accent-dim)} 70%{box-shadow:0 0 0 7px transparent} 100%{box-shadow:0 0 0 0 transparent} }
+  .icon-btn { width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center;
+    background:var(--panel); border:1px solid var(--border); border-radius:8px; cursor:pointer;
+    transition:background var(--dur), border-color var(--dur), transform var(--dur); }
+  .icon-btn:hover { background:var(--panel-3); border-color:var(--fg-3); transform:translateY(-1px); }
+  .icon-btn svg { width:16px; height:16px; }
+
+  /* ── 主体 ── */
+  main { flex:1; display:flex; min-height:0; }
+  .pane { display:flex; flex-direction:column; min-width:0; min-height:0; }
+  .tree-pane { width:42%; min-width:280px; border-right:1px solid var(--border); }
+  .side-pane { flex:1; }
+  .pane-head { height:var(--head-h); flex-shrink:0; display:flex; align-items:center; padding:0 12px;
+    background:var(--panel-2); border-bottom:1px solid var(--border); }
+  .pane-title { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; color:var(--fg-2); }
+  .pane-title svg { width:15px; height:15px; color:var(--accent); }
+  .badge { font:10px/1 var(--mono); color:var(--fg-2); background:var(--panel-3);
+    border:1px solid var(--border); border-radius:20px; padding:3px 7px; }
+  .pane-tools { display:flex; gap:6px; align-items:center; }
+  .tree-pane .pane-tools { margin-left:auto; }
+  .pane-tools .icon-btn { width:27px; height:27px; border-radius:6px; }
+  .pane-tools .icon-btn svg { width:14px; height:14px; }
+
+  /* ── tabs ── */
+  .tabs { display:flex; align-self:stretch; height:100%; gap:4px; }
+  .tab { display:flex; align-items:center; gap:6px; padding:0 12px; cursor:pointer; color:var(--fg-3);
+    font-size:12px; font-weight:550; border-bottom:2px solid transparent;
+    transition:color var(--dur), border-color var(--dur); }
+  .tab svg { width:14px; height:14px; }
+  .tab:hover { color:var(--fg-2); }
+  .tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .side-pane .pane-tools { margin-left:auto; }
+  .tool-btn { display:flex; align-items:center; gap:6px; height:28px; padding:0 11px; cursor:pointer;
+    font-size:11.5px; color:var(--fg-2); background:var(--panel); border:1px solid var(--border);
+    border-radius:7px; transition:all var(--dur); }
+  .tool-btn svg { width:14px; height:14px; }
+  .tool-btn:hover { border-color:var(--fg-3); color:var(--fg); }
+  .tool-btn.on { color:var(--accent); border-color:var(--accent); background:var(--accent-dim); }
+  .tool-btn.hide { display:none; }
+
+  /* ── 元素树 ── */
+  .tree-scroll { flex:1; overflow:auto; padding:6px 0 18px; scrollbar-width:thin;
+    scrollbar-color:var(--border) transparent; }
+  .tree { font-family:var(--mono); font-size:12px; }
+  .row { position:relative; display:flex; align-items:center; height:24px; gap:5px; padding-right:12px;
+    white-space:nowrap; cursor:default; transition:background var(--dur); }
+  .row:hover { background:var(--hover); }
+  .row.sel { background:var(--sel); }
+  .row.sel::before { content:""; position:absolute; left:0; top:2px; bottom:2px; width:2px;
+    border-radius:2px; background:var(--sel-bar); }
+  .row.hidden { display:none; }
+  .tw { width:15px; flex-shrink:0; text-align:center; color:var(--fg-3); cursor:pointer;
+    transition:transform var(--dur); line-height:0; }
+  .tw svg { width:11px; height:11px; display:inline-block; transition:transform var(--dur); }
+  .tw.collapsed svg { transform:rotate(-90deg); }
+  .tw.leaf { opacity:.4; }
+  .kind-chip { font-family:var(--ui); font-size:10.5px; font-weight:600; color:var(--tag);
+    background:var(--tag-bg); border-radius:4px; padding:1px 5px; }
+  .text-node { color:var(--fg-3); font-style:italic; }
+  .name { color:var(--name); margin-left:1px; }
+  .txt { color:var(--val); margin-left:3px; max-width:160px; overflow:hidden; text-overflow:ellipsis; }
+  .size { margin-left:auto; padding-left:14px; font-size:10.5px; color:var(--fg-3);
+    background:var(--panel-2); border:1px solid var(--border-soft); border-radius:5px;
+    padding:1px 6px; margin-top:0; }
+  .row:hover .size { color:var(--fg-2); }
+
+  /* ── 属性 ── */
+  .tabbody { flex:1; overflow:auto; display:none; min-height:0; scrollbar-width:thin;
+    scrollbar-color:var(--border) transparent; }
+  .tabbody.active { display:block; }
+  .props { padding:14px 16px 30px; }
+  .group { margin-bottom:18px; }
+  .group-title { display:flex; align-items:center; gap:7px; font-family:var(--ui); font-size:11px;
+    font-weight:650; letter-spacing:.4px; color:var(--fg-3); text-transform:uppercase;
+    margin:0 0 8px; }
+  .group-title::after { content:""; flex:1; height:1px; background:var(--border-soft); }
+  .group-title .cnt { font-family:var(--mono); font-size:10px; color:var(--fg-3); text-transform:none; }
+  .kv { display:flex; align-items:baseline; gap:12px; padding:4px 8px; border-radius:6px;
+    font-family:var(--mono); font-size:12px; transition:background var(--dur); }
+  .kv:hover { background:var(--hover); }
+  .kv .k { color:var(--fg-3); min-width:104px; flex-shrink:0; }
+  .kv .v { color:var(--val); word-break:break-all; cursor:copy; }
+  .kv .v:hover { text-decoration:underline dotted var(--fg-3); text-underline-offset:3px; }
+  .node-head { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+  .node-icon { width:38px; height:38px; border-radius:9px; display:flex; align-items:center; justify-content:center;
+    background:var(--tag-bg); border:1px solid var(--border); color:var(--tag); flex-shrink:0; }
+  .node-icon svg { width:19px; height:19px; }
+  .node-title { font-family:var(--mono); font-size:14px; font-weight:600; color:var(--fg); }
+  .node-sub { font-size:11px; color:var(--fg-3); margin-top:1px; }
+  .rectgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .rectcell { background:var(--panel-2); border:1px solid var(--border); border-radius:8px;
+    padding:8px 10px; }
+  .rectcell .lab { font:10px/1 var(--ui); letter-spacing:.6px; color:var(--fg-3); text-transform:uppercase; }
+  .rectcell .num { font:600 15px/1.3 var(--mono); color:var(--num); margin-top:4px; }
+  .empty { color:var(--fg-3); font-size:12px; padding:16px 8px; text-align:center; font-family:var(--ui); }
+
+  /* ── 截图 ── */
+  .warn { display:flex; align-items:center; gap:8px; color:var(--warn); font-size:11.5px;
+    padding:8px 14px; background:rgba(251,191,36,.07); border-bottom:1px solid var(--border); }
+  .warn svg { width:14px; height:14px; flex-shrink:0; }
+  #shot-wrap { position:relative; flex:1; overflow:auto; padding:18px; min-height:0;
+    background-color:var(--checker);
+    background-image:linear-gradient(45deg,var(--grid) 25%,transparent 25%),
+      linear-gradient(-45deg,var(--grid) 25%,transparent 25%),
+      linear-gradient(45deg,transparent 75%,var(--grid) 75%),
+      linear-gradient(-45deg,transparent 75%,var(--grid) 75%);
+    background-size:16px 16px; background-position:0 0,0 8px,8px -8px,-8px 0;
+    scrollbar-width:thin; scrollbar-color:var(--border) transparent; }
+  #shot-img { display:block; max-width:100%; height:auto; border-radius:2px;
+    box-shadow:var(--shadow); user-select:none; -webkit-user-drag:none; }
+  #overlay { position:absolute; left:0; top:0; pointer-events:none; z-index:2; }
+  .hl { position:absolute; border:1.5px solid var(--hl); border-radius:3px;
+    background:rgba(251,113,133,.12); box-shadow:0 0 0 1px rgba(251,113,133,.25), 0 0 24px rgba(251,113,133,.15); }
+  .hl::before, .hl::after { content:""; position:absolute; width:7px; height:7px; border:1.5px solid var(--hl); }
+  .hl::before { left:-1.5px; top:-1.5px; border-right:0; border-bottom:0; }
+  .hl::after { right:-1.5px; bottom:-1.5px; border-left:0; border-top:0; }
+  .hl .lbl { position:absolute; top:-22px; left:-1px; background:var(--hl); color:#fff;
+    padding:2px 7px; font:10px/1.5 var(--mono); white-space:nowrap; border-radius:5px 5px 5px 0;
+    box-shadow:var(--shadow); }
+  .clip-hl { position:absolute; border:1px dashed var(--accent-2);
+    background:rgba(129,140,248,.07); border-radius:2px; }
+  .shot-empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:var(--fg-3); font-size:12px; text-align:center; }
+
+  /* ── 状态栏 ── */
+  .statusbar { height:var(--status-h); flex-shrink:0; display:flex; align-items:center; gap:12px;
+    padding:0 14px; background:var(--panel); border-top:1px solid var(--border);
+    font-size:11px; color:var(--fg-3); }
+  .st-item { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+  .st-dot { width:6px; height:6px; border-radius:50%; background:var(--fg-3); }
+  .st-dot.on { background:var(--accent); box-shadow:0 0 8px var(--accent); }
+  .st-sep { width:1px; height:12px; background:var(--border); }
+  .st-spacer { flex:1; }
+  .st-item b { color:var(--fg-2); font-weight:550; }
+
+  /* ── toast ── */
+  .toast { position:fixed; right:20px; bottom:44px; z-index:50; padding:9px 14px; border-radius:8px;
+    background:var(--panel-3); border:1px solid var(--border); color:var(--fg); font-size:12px;
+    box-shadow:var(--shadow); opacity:0; transform:translateY(8px); pointer-events:none;
+    transition:opacity var(--dur), transform var(--dur); }
+  .toast.show { opacity:1; transform:translateY(0); }
 </style>
 </head>
 <body>
 <div id="app">
-  <header>
-    <span class="brand">◈ gxinspect</span>
-    <span class="meta" id="meta">—</span>
-    <input id="search" placeholder="搜索元素 / 属性 / 文本…" autocomplete="off">
-    <button id="pick-btn" title="点击截图中的元素即可选中对应节点">◎ 拾取</button>
-    <button id="expand-btn">展开全部</button>
-    <button id="collapse-btn">折叠全部</button>
-  </header>
-  <main>
-    <div class="pane" id="tree-pane">
-      <div class="tabs"><div class="tab active">元素</div></div>
-      <div class="tabbody active"><div class="tree" id="tree"></div></div>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#5eead4"/><stop offset="1" stop-color="#818cf8"/></linearGradient></defs>
+        <path d="M16 2 30 16 16 30 2 16 16 2Z" stroke="url(#lg)" stroke-width="2"/>
+        <path d="M16 9 23 16 16 23 9 16 16 9Z" fill="url(#lg)" fill-opacity=".28" stroke="url(#lg)" stroke-width="1.5"/>
+      </svg>
+      <span class="brand-name">gxinspect</span>
+      <span class="brand-tag">DEVTOOLS</span>
     </div>
-    <div class="pane" id="side-pane">
-      <div class="tabs">
-        <div class="tab active" data-t="props">属性</div>
-        <div class="tab" data-t="shot">截图</div>
+    <div class="searchbox" id="searchbox">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="search" placeholder="搜索元素 / 属性 / 文本…" autocomplete="off">
+      <kbd>⌘ K</kbd>
+      <button class="clear" id="search-clear" title="清除">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="top-actions">
+      <span class="live-ind" id="live-ind"><span class="dot"></span><span id="live-text">快照模式</span></span>
+      <button class="icon-btn" id="theme-btn" title="切换明暗主题"></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="pane tree-pane">
+      <div class="pane-head">
+        <span class="pane-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/></svg>
+          元素树 <span class="badge" id="node-badge">0</span>
+        </span>
+        <span class="pane-tools">
+          <button class="icon-btn" id="expand-btn" title="展开全部">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>
+          </button>
+          <button class="icon-btn" id="collapse-btn" title="折叠全部">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5"/></svg>
+          </button>
+        </span>
+      </div>
+      <div class="tree-scroll"><div class="tree" id="tree"></div></div>
+    </section>
+
+    <section class="pane side-pane" id="side-pane">
+      <div class="pane-head">
+        <div class="tabs">
+          <button class="tab active" data-t="props">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 4H4v16h16v-4M12 8h8M12 12h8M12 16h5"/></svg>
+            属性
+          </button>
+          <button class="tab" data-t="shot">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-5 5-3-3-5 5"/></svg>
+            截图
+          </button>
+        </div>
+        <span class="pane-tools">
+          <button class="tool-btn" id="pick-btn" title="点击截图中的元素即可选中对应节点">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg>
+            <span id="pick-label">拾取</span>
+          </button>
+        </span>
       </div>
       <div class="tabbody active" id="tab-props"><div class="props" id="props"></div></div>
       <div class="tabbody" id="tab-shot">
         <div id="warns"></div>
-        <div id="shot-wrap"><div id="overlay"></div><img id="shot-img" style="display:none"></div>
+        <div id="shot-wrap">
+          <img id="shot-img" style="display:none" alt="应用截图">
+          <div id="overlay"></div>
+          <div class="shot-empty" id="shot-empty" style="display:none">此快照未包含截图</div>
+        </div>
       </div>
-    </div>
+    </section>
   </main>
+
+  <footer class="statusbar">
+    <span class="st-item"><span class="st-dot" id="st-dot"></span><span id="st-conn">快照模式</span></span>
+    <span class="st-sep"></span>
+    <span class="st-item" id="st-meta">—</span>
+    <span class="st-spacer"></span>
+    <span class="st-item">GoX Inspector <b>v1</b></span>
+  </footer>
 </div>
+<div class="toast" id="toast"></div>
+
 <script>
 const DOC = /*__DOC__*/null;
 const IMG_DATA = /*__IMG__*/null;
 const VIEW = /*__VIEW__*/null;
 const LIVE = /*__LIVE__*/false; // true=联动运行中应用：点选转发给后端画蒙层
 
-const treeEl = document.getElementById('tree');
-const propsEl = document.getElementById('props');
+const treeEl   = document.getElementById('tree');
+const propsEl  = document.getElementById('props');
 const searchEl = document.getElementById('search');
-const metaEl = document.getElementById('meta');
-const img = document.getElementById('shot-img');
-const overlay = document.getElementById('overlay');
-const wrap = document.getElementById('shot-wrap');
-const pickBtn = document.getElementById('pick-btn');
-let selected = null;
-let picking = false;
+const searchbox= document.getElementById('searchbox');
+const metaEl   = document.getElementById('st-meta');
+const img      = document.getElementById('shot-img');
+const overlay  = document.getElementById('overlay');
+const wrap     = document.getElementById('shot-wrap');
+const pickBtn  = document.getElementById('pick-btn');
+let selected = null, picking = false;
 
-metaEl.textContent = `后端 ${DOC.backend} · ${DOC.node_count} 节点 · 视口 ${VIEW.w}×${VIEW.h}`;
+const ICON_CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+const ICON_NODE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>';
+const ICON_SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>';
+const ICON_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>';
 
-// 渲染元素树
+function esc(s) { return (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
+}
+function copyText(t) {
+  const done = () => toast('已复制');
+  if (navigator.clipboard && navigator.clipboard.writeText)
+    navigator.clipboard.writeText(t).then(done, () => fallback());
+  else fallback();
+  function fallback() {
+    const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta);
+    ta.select(); try { document.execCommand('copy'); done(); } catch (_) {} ta.remove();
+  }
+}
+
+/* 主题 */
+const themeBtn = document.getElementById('theme-btn');
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  themeBtn.innerHTML = t === 'dark' ? ICON_SUN : ICON_MOON;
+  themeBtn.title = t === 'dark' ? '切换到浅色' : '切换到深色';
+  try { localStorage.setItem('gxinspect-theme', t); } catch (_) {}
+}
+themeBtn.onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+let savedTheme = 'dark'; try { savedTheme = localStorage.getItem('gxinspect-theme') || 'dark'; } catch (_) {}
+setTheme(savedTheme);
+
+/* 连接状态 */
+metaEl.innerHTML = `后端 <b>${esc(DOC.backend)}</b> · <b>${DOC.node_count}</b> 节点 · 视口 <b>${VIEW.w}×${VIEW.h}</b>`;
+document.getElementById('node-badge').textContent = DOC.node_count;
+if (LIVE) {
+  document.getElementById('live-ind').classList.add('is-live');
+  document.getElementById('live-text').textContent = '实时联动';
+  document.getElementById('st-conn').textContent = '实时联动中';
+  document.getElementById('st-dot').classList.add('on');
+}
+
+/* 元素树 */
 function kindLabel(e) {
   if (e.kind === 'text') return `<span class="text-node">text "${esc(e.text)}"</span>`;
-  return `<span class="tag">&lt;${esc(e.kind)}&gt;</span>` +
+  return `<span class="kind-chip">${esc(e.kind)}</span>` +
          (e.name ? `<span class="name">#${esc(e.name)}</span>` : '') +
          (e.text ? `<span class="txt">${esc(e.text)}</span>` : '');
 }
-function esc(s) { return (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-
 function row(e, depth) {
   const div = document.createElement('div');
   div.className = 'row'; div.dataset.index = e.index; div.dataset.depth = depth;
-  div.style.paddingLeft = (8 + depth * 16) + 'px';
+  div.style.paddingLeft = (8 + depth * 17) + 'px';
+  div.title = `${e.kind}${e.name?'#'+e.name:''}  id=${e.id}` + (e.rect ? `  [${Math.round(e.rect.x)},${Math.round(e.rect.y)} ${Math.round(e.rect.w)}×${Math.round(e.rect.h)}]` : '');
   const tw = document.createElement('span'); tw.className = 'tw';
-  if (e.children.length) { tw.textContent = '▾'; tw.onclick = ev => {
-      ev.stopPropagation(); expand(e.index, tw.textContent === '▾'); }; }
-  else tw.textContent = '·';
+  if (e.children.length) {
+    tw.innerHTML = ICON_CHEVRON;
+    tw.onclick = ev => { ev.stopPropagation(); expand(e.index, !tw.classList.contains('collapsed')); };
+  } else tw.classList.add('leaf');
   div.appendChild(tw);
   const label = document.createElement('span'); label.innerHTML = kindLabel(e);
   div.appendChild(label);
   if (e.rect) {
-    const r = document.createElement('span'); r.className = 'rect';
-    r.textContent = `${Math.round(e.rect.x)},${Math.round(e.rect.y)} ${Math.round(e.rect.w)}×${Math.round(e.rect.h)}`;
+    const r = document.createElement('span'); r.className = 'size';
+    r.textContent = `${Math.round(e.rect.w)}×${Math.round(e.rect.h)}`;
     div.appendChild(r);
   }
   div.onclick = () => select(e.index);
   treeEl.appendChild(div);
   for (const c of e.children) row(c, depth + 1);
 }
-function buildTree() { treeEl.innerHTML=''; for (const e of DOC.tree) row(e, 0); }
-
+function buildTree() { treeEl.innerHTML = ''; for (const e of DOC.tree) row(e, 0); }
 function findEl(index, nodes = DOC.tree) {
   for (const n of nodes) { if (n.index === index) return n; const f = findEl(index, n.children); if (f) return f; }
   return null;
 }
 function allRows() { return [...treeEl.querySelectorAll('.row')]; }
-
 function expand(index, collapse) {
-  const el = findEl(index); if (!el) return;
-  // 找到该行及其所有后代行，按 depth 切换
   const rows = allRows();
   const start = rows.findIndex(r => +r.dataset.index === index);
   if (start < 0) return;
-  const baseDepth = +rows[start].dataset.depth;
+  const base = +rows[start].dataset.depth;
   for (let i = start; i < rows.length; i++) {
     const d = +rows[i].dataset.depth;
-    if (i > start && d <= baseDepth) break;
+    if (i > start && d <= base) break;
     if (collapse || i === start) rows[i].style.display = 'none';
     else rows[i].style.display = '';
-    if (i === start) rows[i].querySelector('.tw').textContent = collapse ? '▸' : '▾';
+    if (i === start) rows[i].querySelector('.tw').classList.toggle('collapsed', collapse);
   }
 }
-
 function select(index) {
   selected = findEl(index); if (!selected) return;
   allRows().forEach(r => r.classList.toggle('sel', +r.dataset.index === index));
   renderProps(selected); drawOverlay();
-  // live 模式：把选中节点 id 转发给本地服务 → 运行中的应用在真实画面画蒙层。
-  if (LIVE && selected.id) {
-    fetch('/api/select?node=' + encodeURIComponent(selected.id)).catch(()=>{});
-  }
+  if (LIVE && selected.id) fetch('/api/select?node=' + encodeURIComponent(selected.id)).catch(() => {});
 }
-// 检查器页面关闭 → 通知后端清除蒙层（连接断开也会由 bridge 自动清）。
 window.addEventListener('beforeunload', () => {
   if (LIVE) { try { navigator.sendBeacon('/api/clear'); } catch (_) {} }
 });
 
+/* 属性 */
+function group(title, cnt, inner) {
+  return `<div class="group"><div class="group-title">${title}${cnt!=null?` <span class="cnt">${cnt}</span>`:''}</div>${inner}</div>`;
+}
+function kv(k, v, copyable = true) {
+  return `<div class="kv"><span class="k">${esc(k)}</span><span class="v"${copyable?` data-copy="${esc(v)}"`:''}>${esc(v)}</span></div>`;
+}
 function rectHTML(title, r) {
   if (!r) return '';
-  return `<h3>${title}</h3><div class="rectbox">
-    <div class="item">x <b>${r.x}</b></div><div class="item">y <b>${r.y}</b></div>
-    <div class="item">w <b>${r.w}</b></div><div class="item">h <b>${r.h}</b></div></div>`;
+  const cell = (lab, n) => `<div class="rectcell"><div class="lab">${lab}</div><div class="num">${n}</div></div>`;
+  return group(title, null, `<div class="rectgrid">${cell('x',r.x)}${cell('y',r.y)}${cell('w',r.w)}${cell('h',r.h)}</div>`);
 }
 function renderProps(e) {
-  let h = `<h3>节点</h3>
-    <div class="kv"><span class="k">id</span><span class="v">${esc(e.id)}</span></div>
-    <div class="kv"><span class="k">kind</span><span class="v">${esc(e.kind)}</span></div>`;
-  if (e.parent) h += `<div class="kv"><span class="k">parent</span><span class="v">${esc(e.parent)}</span></div>`;
-  if (e.name) h += `<div class="kv"><span class="k">gx-name</span><span class="v">${esc(e.name)}</span></div>`;
-  if (e.text) h += `<div class="kv"><span class="k">text</span><span class="v">${esc(e.text)}</span></div>`;
-  h += rectHTML('布局 rect (CSS px)', e.rect);
+  let h = `<div class="node-head">
+    <div class="node-icon">${ICON_NODE}</div>
+    <div><div class="node-title">&lt;${esc(e.kind)}&gt;${e.name?'#'+esc(e.name):''}</div>
+    <div class="node-sub">id ${esc(e.id)}${e.parent?' · parent '+esc(e.parent):''}</div></div></div>`;
+  let base = '';
+  if (e.name) base += kv('gx-name', e.name);
+  if (e.text) base += kv('text', e.text);
+  base += kv('kind', e.kind);
+  base += kv('id', e.id);
+  h += group('节点信息', null, base);
+  h += rectHTML('布局 rect · CSS px', e.rect);
   h += rectHTML('裁剪 clip', e.clip);
-  h += `<h3>属性 props (${Object.keys(e.props || {}).length})</h3>`;
-  for (const [k,v] of Object.entries(e.props || {}))
-    h += `<div class="kv"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`;
-  if (!Object.keys(e.props || {}).length) h += `<div class="empty">无属性</div>`;
+  const props = e.props || {};
+  const keys = Object.keys(props);
+  h += group('属性 props', keys.length,
+    keys.length ? keys.map(k => kv(k, props[k])).join('') : '<div class="empty">无属性</div>');
   propsEl.innerHTML = h;
 }
+propsEl.addEventListener('click', ev => {
+  const v = ev.target.closest('[data-copy]'); if (v) copyText(v.dataset.copy);
+});
 
-// 截图 + 叠加高亮
+/* 截图 + 叠加高亮 */
 if (IMG_DATA) { img.src = IMG_DATA; img.style.display = 'block'; }
+else document.getElementById('shot-empty').style.display = 'flex';
 const warns = document.getElementById('warns');
 if (DOC.warnings && DOC.warnings.length)
-  warns.innerHTML = DOC.warnings.map(w => `<div class="warn">⚠ ${esc(w)}</div>`).join('');
+  warns.innerHTML = DOC.warnings.map(w => `<div class="warn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 9v5M12 17v.5"/></svg>${esc(w)}</div>`).join('');
 
 function imgScale() { return img.clientWidth / (VIEW.w || 1); }
 function drawOverlay() {
   overlay.innerHTML = '';
   if (!selected || !selected.rect || !IMG_DATA) return;
   const s = imgScale();
-  const off = img.getBoundingClientRect();
-  const wbx = wrap.getBoundingClientRect();
-  const left = off.left - wbx.left + wrap.scrollLeft + 10;
-  const top = off.top - wbx.top + wrap.scrollTop + 10;
-  overlay.style.left = left + 'px'; overlay.style.top = top + 'px';
-  overlay.style.width = (VIEW.w * s) + 'px'; overlay.style.height = (VIEW.h * s) + 'px';
+  const off = img.getBoundingClientRect(), wbx = wrap.getBoundingClientRect();
+  const cs = getComputedStyle(wrap);
+  overlay.style.left  = (off.left - wbx.left + wrap.scrollLeft + parseFloat(cs.paddingLeft)) + 'px';
+  overlay.style.top   = (off.top  - wbx.top  + wrap.scrollTop  + parseFloat(cs.paddingTop))  + 'px';
+  overlay.style.width  = (VIEW.w * s) + 'px';
+  overlay.style.height = (VIEW.h * s) + 'px';
   if (selected.clip) {
-    const c = selected.clip, cl = document.createElement('div');
-    cl.className = 'clip-hl';
+    const c = selected.clip, cl = document.createElement('div'); cl.className = 'clip-hl';
     cl.style.cssText = `left:${c.x*s}px;top:${c.y*s}px;width:${c.w*s}px;height:${c.h*s}px`;
     overlay.appendChild(cl);
   }
-  const r = selected.rect, hl = document.createElement('div');
-  hl.className = 'hl';
+  const r = selected.rect, hl = document.createElement('div'); hl.className = 'hl';
   hl.style.cssText = `left:${r.x*s}px;top:${r.y*s}px;width:${r.w*s}px;height:${r.h*s}px`;
   const lbl = document.createElement('div'); lbl.className = 'lbl';
-  lbl.textContent = `${selected.kind}${selected.name?'#'+selected.name:''} ${Math.round(r.w)}×${Math.round(r.h)}`;
+  lbl.textContent = `${selected.kind}${selected.name?'#'+selected.name:''}  ${Math.round(r.w)}×${Math.round(r.h)}`;
   hl.appendChild(lbl); overlay.appendChild(hl);
 }
 
-function hitTest(x, y, nodes = DOC.tree, best = null) {
+/* 拾取 */
+function hitTest(x, y, nodes = DOC.tree) {
+  let best = null;
   for (const n of nodes) {
-    if (n.rect && x >= n.rect.x && x <= n.rect.x+n.rect.w && y >= n.rect.y && y <= n.rect.y+n.rect.h) {
-      // 面积最小者最精确
-      if (!best || n.rect.w*n.rect.h < best.rect.w*best.rect.h) { best = hitTest(x, y, n.children, n); }
-    }
+    if (!n.rect || x < n.rect.x || x > n.rect.x+n.rect.w || y < n.rect.y || y > n.rect.y+n.rect.h) continue;
+    const cand = hitTest(x, y, n.children) || n;
+    const area = o => o.rect ? o.rect.w*o.rect.h : Infinity;
+    if (!best || area(cand) < area(best)) best = cand;
   }
   return best;
 }
 img.onclick = ev => {
   if (!picking) return;
   const box = img.getBoundingClientRect();
-  const x = (ev.clientX - box.left) / imgScale();
-  const y = (ev.clientY - box.top) / imgScale();
+  const x = (ev.clientX - box.left) / imgScale(), y = (ev.clientY - box.top) / imgScale();
   const el = hitTest(x, y);
   if (el) { select(el.index); switchTab('props'); }
-  else alert('该坐标下没有元素');
+  else toast('该坐标下没有元素');
 };
-pickBtn.onclick = () => { picking = !picking; pickBtn.classList.toggle('on', picking);
-  pickBtn.textContent = picking ? '◎ 拾取中…' : '◎ 拾取'; img.style.cursor = picking ? 'crosshair' : 'default'; };
-img.style.cursor = 'default';
+pickBtn.onclick = () => {
+  if (!IMG_DATA) { toast('无截图可拾取'); return; }
+  picking = !picking;
+  pickBtn.classList.toggle('on', picking);
+  document.getElementById('pick-label').textContent = picking ? '拾取中…' : '拾取';
+  img.style.cursor = picking ? 'crosshair' : 'default';
+  if (picking) switchTab('shot');
+};
 
+/* tabs / 搜索 / 展开折叠 */
 function switchTab(t) {
-  // 只切换右侧面板的 tab，左侧元素树 tab 不受影响
-  document.querySelectorAll('#side-pane .tab[data-t]').forEach(x =>
-    x.classList.toggle('active', x.dataset.t === t));
+  document.querySelectorAll('#side-pane .tab[data-t]').forEach(x => x.classList.toggle('active', x.dataset.t === t));
   document.querySelectorAll('#side-pane .tabbody').forEach(x => x.classList.remove('active'));
   document.getElementById('tab-'+t).classList.add('active');
+  pickBtn.classList.toggle('hide', t !== 'shot');
   if (t === 'shot') drawOverlay();
 }
 document.querySelectorAll('#side-pane .tab[data-t]').forEach(t => t.onclick = () => switchTab(t.dataset.t));
+pickBtn.classList.add('hide'); // 默认属性 tab 隐藏拾取
 
-searchEl.oninput = () => {
+function applySearch() {
   const q = searchEl.value.toLowerCase();
-  const rows = allRows();
-  rows.forEach(r => {
+  searchbox.classList.toggle('has-val', !!q);
+  allRows().forEach(r => {
     const e = findEl(+r.dataset.index);
     const hay = `${e.kind} ${e.name} ${e.text} ${JSON.stringify(e.props || {})}`.toLowerCase();
     r.classList.toggle('hidden', !hay.includes(q));
   });
-};
-document.getElementById('expand-btn').onclick = () => allRows().forEach(r => { r.style.display=''; const tw=r.querySelector('.tw'); if(tw.textContent==='▸') tw.textContent='▾'; });
-document.getElementById('collapse-btn').onclick = () => allRows().forEach((r,i) => { if(i>0) r.style.display='none'; });
+}
+searchEl.oninput = applySearch;
+document.getElementById('search-clear').onclick = () => { searchEl.value=''; applySearch(); searchEl.focus(); };
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); searchEl.focus(); searchEl.select(); }
+  if (e.key === 'Escape' && document.activeElement === searchEl) { searchEl.value=''; applySearch(); searchEl.blur(); }
+});
+document.getElementById('expand-btn').onclick = () => allRows().forEach(r => {
+  r.style.display=''; r.querySelector('.tw').classList.remove('collapsed');
+});
+document.getElementById('collapse-btn').onclick = () => allRows().forEach((r,i) => {
+  if (i>0) r.style.display='none'; else r.querySelector('.tw')?.classList.add('collapsed');
+});
 
 buildTree();
 if (DOC.tree.length) select(DOC.tree[0].index);
