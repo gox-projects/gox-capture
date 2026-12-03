@@ -240,6 +240,25 @@
   .log-row.warn .log-msg  { color:var(--warn); }
   .log-row.error .log-msg { color:var(--hl); }
   .log-src { margin-left:auto; color:var(--fg-3); font-size:10px; flex-shrink:0; padding-left:8px; }
+  /* ── Chrome 风格可展开 JSON ── */
+  .log-msg.j-root { white-space:normal; }
+  .j-node, .j-head, .j-entry { display:inline; }
+  .j-toggle { display:inline-block; width:13px; line-height:0; vertical-align:middle; cursor:pointer;
+    color:var(--fg-3); transform:rotate(-90deg); transition:transform var(--dur), color var(--dur); }
+  .j-toggle:hover { color:var(--accent); }
+  .j-toggle.open { transform:rotate(0); }
+  .j-toggle svg { width:12px; height:12px; }
+  .j-bracket { color:var(--fg-2); font-weight:600; }
+  .j-preview { color:var(--fg-3); font-style:italic; }
+  .j-count { color:var(--fg-3); font-size:10px; margin-left:5px; padding:0 5px;
+    background:var(--panel-3); border-radius:8px; }
+  .j-key { color:var(--tag); }
+  .j-str { color:var(--num); }
+  .j-num { color:var(--val); }
+  .j-bool { color:var(--accent-2); }
+  .j-null { color:var(--fg-3); font-style:italic; }
+  .j-children { display:block; margin-left:14px; padding-left:9px; border-left:1px solid var(--border-soft); }
+  .j-child { display:block; }
   .console-input-bar { display:flex; align-items:center; gap:8px; flex-shrink:0;
     padding:8px 12px; border-top:1px solid var(--border); background:var(--panel-2); }
   .console-input-bar .prompt { color:var(--accent); font:600 15px var(--mono); }
@@ -517,12 +536,62 @@ const consoleList = document.getElementById('console-list');
 const logBadge = document.getElementById('log-badge');
 const LEVELS = ['log','info','warn','error','debug'];
 let logs = [], logFilter = 'all';
+let logSeq = 0;                 // 每条日志自增 id，作为展开状态的稳定 key
+const expanded = new Set();     // 记录展开的节点路径，重渲染时保持
+
+// 尝试把 msg 解析为 JSON；仅对象/数组才做可展开树，标量/普通文本保持原样
+function parseJSONTree(s) {
+  s = String(s).trim();
+  if (s.length < 2) return null;
+  const first = s[0];
+  if ((first !== '{' && first !== '[') || (s[s.length-1] !== '}' && s[s.length-1] !== ']')) return null;
+  try {
+    const v = JSON.parse(s);
+    return (v && typeof v === 'object') ? v : null;
+  } catch (_) { return null; }
+}
+function jType(v) {
+  if (v === null) return 'null';
+  if (Array.isArray(v)) return 'array';
+  if (typeof v === 'object') return 'object';
+  return typeof v; // string / number / boolean
+}
+function jPreview(v) {
+  const t = jType(v);
+  if (t === 'string') return '"' + esc(v) + '"';
+  if (t === 'null') return 'null';
+  return esc(String(v));
+}
+// 递归渲染一个 JSON 值节点（Chrome DevTools 风格：折叠三角 + 类型配色 + 子项计数）
+function renderJSONNode(v, path, key) {
+  const t = jType(v);
+  const keyHtml = key !== null ? `<span class="j-key">${esc(key)}: </span>` : '';
+  const container = (t === 'object' || t === 'array');
+  if (!container) return `<span class="j-entry">${keyHtml}<span class="j-${t}">${jPreview(v)}</span></span>`;
+
+  const entries = t === 'array' ? v.map((x,i)=>[i,x]) : Object.entries(v);
+  const open = expanded.has(path);
+  const lb = t === 'array' ? '[' : '{', rb = t === 'array' ? ']' : '}';
+  const head = `<span class="j-toggle${open?' open':''}" data-path="${esc(path)}">${ICON_CHEVRON}</span>` +
+    `<span class="j-bracket">${lb}</span>` +
+    (open ? '' : `<span class="j-preview">${entries.length ? '…' : ''}</span>`) +
+    `<span class="j-bracket">${rb}</span>` +
+    `<span class="j-count">${entries.length}</span>`;
+  let h = `<div class="j-node"><div class="j-head">${keyHtml}${head}</div>`;
+  if (open) {
+    h += '<div class="j-children">';
+    for (const [k, val] of entries) h += `<div class="j-child">${renderJSONNode(val, path+'/'+esc(k), k)}</div>`;
+    h += '</div>';
+  }
+  return h + '</div>';
+}
 
 function pushLog(level, msg, src) {
   const lv = LEVELS.includes(level) ? level : 'log';
   const now = new Date();
   const t = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}.${String(now.getMilliseconds()).padStart(3,'0')}`;
-  logs.push({ level: lv, msg: String(msg), src: src || 'inspect', time: t });
+  const str = String(msg);
+  logs.push({ level: lv, msg: str, json: parseJSONTree(str), id: ++logSeq, src: src || 'inspect', time: t });
   if (logs.length > 1000) logs = logs.slice(-1000);
   renderLogs();
 }
@@ -535,13 +604,22 @@ function renderLogs() {
     ? shown.map(l => `<div class="log-row ${l.level}">
         <span class="log-time">${l.time}</span>
         <span class="log-level ${l.level}">${l.level.toUpperCase()}</span>
-        <span class="log-msg">${esc(l.msg)}</span>
+        <span class="log-msg${l.json ? ' j-root' : ''}">${
+          l.json ? renderJSONNode(l.json, 'L'+l.id, null) : esc(l.msg)
+        }</span>
         <span class="log-src">${esc(l.src)}</span></div>`).join('')
     : `<div class="console-empty">暂无日志${LIVE ? '' : ' · 快照模式下可手动打印'}</div>`;
   logBadge.textContent = logs.length;
   logBadge.classList.toggle('hot', logs.some(l => l.level === 'error'));
   consoleList.scrollTop = consoleList.scrollHeight;
 }
+// 展开/折叠：事件委托，改的是持久化路径集合，随后重渲染
+consoleList.addEventListener('click', ev => {
+  const t = ev.target.closest('.j-toggle'); if (!t) return;
+  const p = t.dataset.path;
+  expanded.has(p) ? expanded.delete(p) : expanded.add(p);
+  renderLogs();
+});
 document.getElementById('log-filters').addEventListener('click', ev => {
   const b = ev.target.closest('.log-filter'); if (!b) return;
   logFilter = b.dataset.lv;
