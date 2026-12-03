@@ -1,7 +1,6 @@
 //! 极简本地 HTTP 服务（纯 std，零 crate）：内嵌 DevTools 页面，提供文档 JSON 与截图。
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::path::{Path, PathBuf};
 
 use crate::inspect::Loaded;
 
@@ -14,54 +13,10 @@ fn safe_json(s: &str) -> String {
 
 /// 把页面中的占位符替换成真实数据（JSON 内嵌，转义 < 防脚本注入）。
 /// live=true 时页面点元素会把选中命令转发给运行中的应用（后端画蒙层）。
-fn render_page(doc_json: &str, img_data: Option<&str>, view_json: &str, live: bool) -> String {
-    let img = img_data.map(|s| format!("\"{s}\"")).unwrap_or_else(|| "null".into());
+fn render_page(doc_json: &str, view_json: &str, live: bool) -> String {
     PAGE.replace("/*__DOC__*/null", &safe_json(doc_json))
-        .replace("/*__IMG__*/null", &img)
         .replace("/*__VIEW__*/null", view_json)
         .replace("/*__LIVE__*/false", if live { "true" } else { "false" })
-}
-
-fn content_type(path: &str) -> &'static str {
-    if path.ends_with(".png") { "image/png" }
-    else if path.ends_with(".jpg") || path.ends_with(".jpeg") { "image/jpeg" }
-    else if path.ends_with(".gif") { "image/gif" }
-    else { "application/octet-stream" }
-}
-
-fn resolve_image(doc: &Loaded) -> Option<String> {
-    if doc.doc.png.is_empty() { return None; }
-    let p = if Path::new(&doc.doc.png).is_absolute() {
-        PathBuf::from(&doc.doc.png)
-    } else {
-        doc.base_dir.join(&doc.doc.png)
-    };
-    if !p.exists() { return None; }
-    // 用 data URL 内嵌页面，避免图片路径暴露与额外请求
-    let bytes = std::fs::read(&p).ok()?;
-    let enc = base64_simple(&bytes);
-    let mime = content_type(&p.to_string_lossy());
-    let data = format!("data:{mime};base64,{enc}");
-    Some(data)
-}
-
-/// 极简 base64（无 crate），用于内嵌截图。
-fn base64_simple(data: &[u8]) -> String {
-    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity((data.len() + 2) / 3 * 4);
-    let mut i = 0;
-    while i < data.len() {
-        let a = data[i] as u32;
-        let b = if i + 1 < data.len() { data[i+1] as u32 } else { 0 };
-        let c = if i + 2 < data.len() { data[i+2] as u32 } else { 0 };
-        let n = (a << 16) | (b << 8) | c;
-        out.push(T[((n >> 18) & 63) as usize] as char);
-        out.push(T[((n >> 12) & 63) as usize] as char);
-        out.push(if i + 1 < data.len() { T[((n >> 6) & 63) as usize] as char } else { '=' });
-        out.push(if i + 2 < data.len() { T[(n & 63) as usize] as char } else { '=' });
-        i += 3;
-    }
-    out
 }
 
 /// 极简 URL 百分号解码（node id 一般是数字/短串，够用）。
@@ -128,8 +83,7 @@ impl Server {
 
         let doc_json = serde_json::to_string(&doc.doc).map_err(|e| e.to_string())?;
         let view_json = serde_json::to_string(&doc.doc.viewport).map_err(|e| e.to_string())?;
-        let img_data = resolve_image(&doc);
-        let page = render_page(&doc_json, img_data.as_deref(), &view_json, live);
+        let page = render_page(&doc_json, &view_json, live);
         let page_bytes = page.into_bytes();
 
         // API 处理器持有的 agent 克隆（与 Server 共享同一连接）。
