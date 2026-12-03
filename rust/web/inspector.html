@@ -171,6 +171,31 @@
     padding:8px 10px; }
   .rectcell .lab { font:10px/1 var(--ui); letter-spacing:.6px; color:var(--fg-3); text-transform:uppercase; }
   .rectcell .num { font:600 15px/1.3 var(--mono); color:var(--num); margin-top:4px; }
+
+  /* ── 盒模型 Computed（Chrome 风格嵌套色块） ── */
+  .boxmodel { --bm-margin:#fb923c; --bm-border:#facc15; --bm-padding:#4ade80; --bm-content:#38bdf8;
+    display:flex; flex-direction:column; gap:4px; font-family:var(--mono); }
+  .bm-band { display:flex; align-items:stretch; position:relative; border-radius:6px;
+    border:1px dashed transparent; min-height:38px; }
+  .bm-band > .bm-label { position:absolute; top:3px; left:6px; font:9px/1 var(--ui);
+    letter-spacing:.4px; text-transform:uppercase; font-weight:700; opacity:.85;
+    color:rgba(0,0,0,.62); pointer-events:none; }
+  .bm-band.margin { background:rgba(251,146,60,.13); border-color:rgba(251,146,60,.5); }
+  .bm-band.border { background:rgba(250,204,21,.16); border-color:rgba(250,204,21,.6); }
+  .bm-band.padding { background:rgba(74,222,128,.14); border-color:rgba(74,222,128,.55); }
+  .bm-band.content { background:rgba(56,189,248,.16); border-color:rgba(56,189,248,.6);
+    min-height:46px; align-items:center; justify-content:center; }
+  html[data-theme="dark"] .bm-band > .bm-label { color:rgba(255,255,255,.7); }
+  .bm-side { position:absolute; font:10px/1 var(--mono); color:var(--fg);
+    background:var(--panel); padding:1px 4px; border-radius:3px; opacity:.9; }
+  .bm-side.top { top:3px; left:50%; transform:translateX(-50%); }
+  .bm-side.bottom { bottom:3px; left:50%; transform:translateX(-50%); }
+  .bm-side.left { left:4px; top:50%; transform:translateY(-50%); }
+  .bm-side.right { right:4px; top:50%; transform:translateY(-50%); }
+  .bm-band > .bm-label { background:transparent; }
+  .bm-band.tight { min-height:26px; }
+  .bm-center { font:600 12px/1.3 var(--mono); color:var(--num); text-align:center; }
+  .bm-center small { display:block; color:var(--fg-3); font:9px/1.4 var(--ui); margin-top:2px; }
   .empty { color:var(--fg-3); font-size:12px; padding:16px 8px; text-align:center; font-family:var(--ui); }
 
   /* ── 控制台 ── */
@@ -197,6 +222,8 @@
   .log-filter[data-lv="info"]::before  { background:var(--accent-2); }
   .log-filter[data-lv="warn"]::before  { background:var(--warn); }
   .log-filter[data-lv="error"]::before { background:var(--hl); }
+  .log-filter[data-lv="event"]::before { background:var(--accent); }
+  .log-filter[data-lv="debug"]::before { background:var(--fg-3); }
   .log-filter:hover { color:var(--fg); background:var(--hover); }
   .log-filter.on { color:var(--fg); background:var(--panel-3); border-color:var(--border);
     box-shadow:0 1px 3px rgba(0,0,0,.15); }
@@ -210,9 +237,12 @@
     border-color:transparent; box-shadow:0 2px 9px rgba(251,191,36,.35); font-weight:700; }
   .log-filter[data-lv="error"].on { color:#fff; background:linear-gradient(135deg,#fb7185,#f43f5e);
     border-color:transparent; box-shadow:0 2px 9px rgba(251,113,133,.35); font-weight:700; }
+  .log-filter[data-lv="event"].on { color:#042e29; background:linear-gradient(135deg,#5eead4,#2dd4bf);
+    border-color:transparent; box-shadow:0 2px 9px rgba(94,234,212,.35); font-weight:700; }
   .log-filter[data-lv="info"].on::before,
   .log-filter[data-lv="warn"].on::before,
-  .log-filter[data-lv="error"].on::before { background:#fff; opacity:.9; }
+  .log-filter[data-lv="error"].on::before,
+  .log-filter[data-lv="event"].on::before { background:#fff; opacity:.9; }
   .console-bar .spacer { flex:1; }
   .console-search-wrap { position:relative; display:flex; align-items:center; }
   .console-search-wrap svg { position:absolute; left:8px; width:13px; height:13px;
@@ -235,6 +265,7 @@
   .log-level.info  { color:var(--accent-2); background:rgba(129,140,248,.14); }
   .log-level.warn  { color:var(--warn);   background:rgba(251,191,36,.12); }
   .log-level.error { color:var(--hl);     background:rgba(251,113,133,.12); }
+  .log-level.event { color:var(--accent); background:var(--accent-dim); }
   .log-level.debug { color:var(--fg-3);   background:var(--panel-3); }
   .log-msg { color:var(--fg); word-break:break-word; white-space:pre-wrap; }
   .log-row.warn .log-msg  { color:var(--warn); }
@@ -353,6 +384,8 @@
             <button class="log-filter" data-lv="info">info</button>
             <button class="log-filter" data-lv="warn">warn</button>
             <button class="log-filter" data-lv="error">error</button>
+            <button class="log-filter" data-lv="event">event</button>
+            <button class="log-filter" data-lv="debug">debug</button>
           </div>
           <span class="spacer"></span>
           <label class="console-search-wrap">
@@ -508,6 +541,34 @@ function rectHTML(title, r) {
   const cell = (lab, n) => `<div class="rectcell"><div class="lab">${lab}</div><div class="num">${n}</div></div>`;
   return group(title, null, `<div class="rectgrid">${cell('x',r.x)}${cell('y',r.y)}${cell('w',r.w)}${cell('h',r.h)}</div>`);
 }
+function boxModelHTML(e) {
+  const b = e.box;
+  if (!b) return '';
+  const arr = k => (Array.isArray(b[k]) ? b[k] : [0,0,0,0]).map(v => Number(v)||0);
+  const m = arr('margin'), bd = arr('border'), p = arr('padding');
+  const r = e.rect || {w:0, h:0};
+  const allZero = [...m, ...bd, ...p].every(v => v === 0);
+  if (allZero) return group('盒模型 · Box Model', null, '<div class="empty">无内外边距 / 边框</div>');
+  // 四边顺序 [top,right,bottom,left]
+  const sides = a => ({t:a[0], r:a[1], b:a[2], l:a[3]});
+  const ms = sides(m), bs = sides(bd), ps = sides(p);
+  const cw = Math.max(0, (Number(r.w)||0) - bs.l - bs.r - ps.l - ps.r);
+  const ch = Math.max(0, (Number(r.h)||0) - bs.t - bs.b - ps.t - ps.b);
+  const band = (cls, label, s, tight) =>
+    `<div class="bm-band ${cls}${tight?' tight':''}"><span class="bm-label">${label}</span>` +
+    `<span class="bm-side top">${s.t}</span><span class="bm-side bottom">${s.b}</span>` +
+    `<span class="bm-side left">${s.l}</span><span class="bm-side right">${s.r}</span></div>`;
+  const inner = band('margin','margin',ms) +
+    band('border','border',bs) +
+    band('padding','padding',ps) +
+    `<div class="bm-band content"><span class="bm-label">content</span>` +
+    `<div class="bm-center">${Math.round(cw)} × ${Math.round(ch)}<small>content box</small></div></div>`;
+  return group('盒模型 · Box Model', null,
+    `<div class="boxmodel">${inner}</div>` +
+    `<div style="font:10px/1.5 var(--ui);color:var(--fg-3);margin-top:8px">` +
+    `四边顺序 上 / 右 / 下 / 左 · 单位 CSS px</div>`);
+}
+
 function renderProps(e) {
   let h = `<div class="node-head">
     <div class="node-icon">${ICON_NODE}</div>
@@ -519,6 +580,7 @@ function renderProps(e) {
   base += kv('kind', e.kind);
   base += kv('id', e.id);
   h += group('节点信息', null, base);
+  h += boxModelHTML(e);
   h += rectHTML('布局 rect · CSS px', e.rect);
   h += rectHTML('裁剪 clip', e.clip);
   const props = e.props || {};
@@ -534,7 +596,7 @@ propsEl.addEventListener('click', ev => {
 /* 控制台日志 */
 const consoleList = document.getElementById('console-list');
 const logBadge = document.getElementById('log-badge');
-const LEVELS = ['log','info','warn','error','debug'];
+const LEVELS = ['log','info','warn','error','event','debug'];
 let logs = [], logFilter = 'all';
 let logSeq = 0;                 // 每条日志自增 id，作为展开状态的稳定 key
 const expanded = new Set();     // 记录展开的节点路径，重渲染时保持

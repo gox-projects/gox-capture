@@ -16,6 +16,32 @@ pub struct Rect {
     pub h: f64,
 }
 
+/// 盒模型四边 [top,right,bottom,left]（逻辑像素），供前端 Computed 色块展示。
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct BoxModel {
+    pub padding: [f64; 4],
+    pub border: [f64; 4],
+    pub margin: [f64; 4],
+}
+
+fn parse_edges(v: Option<&Value>) -> [f64; 4] {
+    let Some(arr) = v.and_then(Value::as_array) else { return [0.0; 4]; };
+    let mut out = [0.0; 4];
+    for (i, e) in arr.iter().take(4).enumerate() {
+        out[i] = e.as_f64().unwrap_or(0.0);
+    }
+    out
+}
+
+fn parse_box_model(v: Option<&Value>) -> Option<BoxModel> {
+    let obj = v?.as_object()?;
+    Some(BoxModel {
+        padding: parse_edges(obj.get("padding")),
+        border: parse_edges(obj.get("border")),
+        margin: parse_edges(obj.get("margin")),
+    })
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Element {
     pub id: String,
@@ -29,6 +55,8 @@ pub struct Element {
     pub props: std::collections::BTreeMap<String, String>,
     pub rect: Option<Rect>,
     pub clip: Option<Rect>,
+    #[serde(rename = "box", skip_serializing_if = "Option::is_none")]
+    pub box_model: Option<BoxModel>,
     pub children: Vec<Element>,
     // 前端用：路径索引（DFS 序号），便于选中与高亮
     pub index: usize,
@@ -106,6 +134,7 @@ fn parse_element(v: &Value, index: &mut usize, depth: usize, warnings: &mut Vec<
         props: parse_props(obj.get("props")),
         rect: parse_rect(obj.get("rect")),
         clip: parse_rect(obj.get("clip")),
+        box_model: parse_box_model(obj.get("box")),
         children,
         index: my_index,
         depth,
@@ -251,6 +280,21 @@ mod tests {
         assert_eq!(p.get("b").unwrap(), "2");
         assert_eq!(p.get("c").unwrap(), "true");
         assert_eq!(p.get("d").unwrap(), "");
+    }
+
+    #[test]
+    fn parse_box_model() {
+        let json = r#"{"tree":[{"id":"1","kind":"div",
+            "box":{"padding":[10,12,10,12],"border":[1,1,1,1],"margin":[5,6,5,6]}}]}"#;
+        let loaded = load(json, "/tmp".into(), "").unwrap();
+        let bm = loaded.doc.tree[0].box_model.as_ref().unwrap();
+        assert_eq!(bm.padding, [10.0, 12.0, 10.0, 12.0]);
+        assert_eq!(bm.border, [1.0, 1.0, 1.0, 1.0]);
+        assert_eq!(bm.margin, [5.0, 6.0, 5.0, 6.0]);
+        // 序列化回页面时字段名为 box
+        let v = serde_json::to_value(&loaded.doc).unwrap();
+        assert!(v["tree"][0]["box"].is_object());
+        assert!(v["tree"][0].get("box_model").is_none());
     }
 
     #[test]

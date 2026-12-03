@@ -121,12 +121,24 @@ pub fn snapshot_from_boxes(boxes_json: &str) -> Result<(String, String), String>
             "w": b.get("w").and_then(|x| x.as_f64()).unwrap_or(0.0),
             "h": b.get("h").and_then(|x| x.as_f64()).unwrap_or(0.0),
         });
+        // 盒模型四边（来自 Rust debug_boxes_json），供前端属性面板画 Computed 色块。
+        let edges = |k: &str| -> serde_json::Value {
+            b.get(k).and_then(|x| x.as_array()).map(|a| serde_json::json!(
+                a.iter().map(|v| v.as_f64().unwrap_or(0.0)).collect::<Vec<f64>>()
+            )).unwrap_or(serde_json::json!([0.0,0.0,0.0,0.0]))
+        };
+        let box_model = serde_json::json!({
+            "padding": edges("padding"),
+            "border": edges("border"),
+            "margin": edges("margin"),
+        });
         tree.push(serde_json::json!({
             "id": nid.to_string(),
             "kind": kind,
             "name": label,
             "props": {},
             "rect": rect,
+            "box": box_model,
         }));
     }
     let snap = serde_json::json!({
@@ -157,5 +169,21 @@ mod tests {
         assert_eq!(kids[1]["id"], "2");
         assert_eq!(kids[1]["name"], "buyBtn");
         assert_eq!(kids[1]["rect"]["w"], 120.0);
+        // 缺失盒模型字段时回落为全 0，前端不会报错。
+        assert_eq!(kids[1]["box"]["padding"], serde_json::json!([0.0,0.0,0.0,0.0]));
+    }
+
+    #[test]
+    fn boxes_to_snapshot_with_box_model() {
+        let boxes = r#"{"w":400,"h":300,"boxes":[
+            {"nid":2,"kind":"div","label":"buyBtn","x":50,"y":50,"w":120,"h":80,
+             "padding":[10,12,10,12],"border":[1,1,1,1],"margin":[5,5,5,5]}
+        ]}"#;
+        let (snap, _) = snapshot_from_boxes(boxes).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&snap).unwrap();
+        let kid = &v["tree"][0]["children"][0];
+        assert_eq!(kid["box"]["padding"], serde_json::json!([10.0,12.0,10.0,12.0]));
+        assert_eq!(kid["box"]["border"], serde_json::json!([1.0,1.0,1.0,1.0]));
+        assert_eq!(kid["box"]["margin"], serde_json::json!([5.0,5.0,5.0,5.0]));
     }
 }
