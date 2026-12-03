@@ -22,7 +22,7 @@
     --sel: rgba(94,234,212,.13); --sel-bar: #5eead4; --hover: rgba(255,255,255,.045);
     --tag: #7dd3fc; --tag-bg: rgba(125,211,252,.10); --name: #5eead4;
     --val: #fbbf24; --num: #a3e635; --hl: #fb7185; --warn: #fbbf24;
-    --shadow: 0 8px 30px rgba(0,0,0,.45);
+    --shadow: 0 8px 30px rgba(0,0,0,.45); --tab-shadow: 0 3px 12px rgba(0,0,0,.38);
   }
   html[data-theme="light"] {
     --bg: #f4f6fa; --panel: #ffffff; --panel-2: #f0f3f8; --panel-3: #e6eaf2;
@@ -32,7 +32,7 @@
     --sel: rgba(13,148,136,.10); --sel-bar: #0d9488; --hover: rgba(20,30,50,.05);
     --tag: #0284c7; --tag-bg: rgba(2,132,199,.09); --name: #0d9488;
     --val: #b45309; --num: #4d7c0f; --hl: #e11d48; --warn: #b45309;
-    --shadow: 0 10px 30px rgba(20,30,50,.14);
+    --shadow: 0 10px 30px rgba(20,30,50,.14); --tab-shadow: 0 2px 9px rgba(20,30,50,.16);
   }
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; overflow:hidden; }
@@ -94,14 +94,28 @@
   .pane-tools .icon-btn { width:27px; height:27px; border-radius:6px; }
   .pane-tools .icon-btn svg { width:14px; height:14px; }
 
-  /* ── tabs ── */
-  .tabs { display:flex; align-self:stretch; height:100%; gap:4px; }
-  .tab { display:flex; align-items:center; gap:6px; padding:0 12px; cursor:pointer; color:var(--fg-3);
-    font-size:12px; font-weight:550; border-bottom:2px solid transparent;
-    transition:color var(--dur), border-color var(--dur); }
-  .tab svg { width:14px; height:14px; }
-  .tab:hover { color:var(--fg-2); }
-  .tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+  /* ── tabs：带彩色图标方块的凸起胶囊导航 ── */
+  .tabs { display:flex; align-self:stretch; align-items:center; height:100%; gap:6px; }
+  .tab { position:relative; display:flex; align-items:center; gap:7px; height:29px;
+    padding:0 11px 0 6px; cursor:pointer; color:var(--fg-3); font-size:12px; font-weight:600;
+    background:transparent; border:1px solid transparent; border-radius:8px;
+    transition:color var(--dur), background var(--dur), border-color var(--dur), box-shadow var(--dur), transform var(--dur); }
+  .tab .tab-ico { width:19px; height:19px; flex-shrink:0; display:flex; align-items:center; justify-content:center;
+    border-radius:5px; background:var(--panel-3); border:1px solid var(--border-soft); color:var(--fg-3);
+    transition:all var(--dur); }
+  .tab .tab-ico svg { width:12px; height:12px; }
+  .tab:hover { color:var(--fg-2); background:var(--hover); }
+  .tab:hover .tab-ico { color:var(--fg-2); }
+  .tab.active { color:var(--fg); background:var(--panel-3); border-color:var(--border);
+    box-shadow:var(--tab-shadow); }
+  .tab.active[data-t="props"] .tab-ico { color:#042e29; border-color:transparent;
+    background:linear-gradient(135deg,#5eead4,#2dd4bf); box-shadow:0 1px 6px rgba(94,234,212,.4); }
+  .tab.active[data-t="console"] .tab-ico { color:#fff; border-color:transparent;
+    background:linear-gradient(135deg,#818cf8,#6366f1); box-shadow:0 1px 6px rgba(129,140,248,.45); }
+  /* 激活态底部主色指示条 */
+  .tab.active::after { content:""; position:absolute; left:10px; right:10px; bottom:-8px; height:2px;
+    border-radius:2px; background:var(--accent); box-shadow:0 0 8px var(--accent); }
+  .tab.active[data-t="console"]::after { background:var(--accent-2); box-shadow:0 0 8px var(--accent-2); }
 
   /* ── 元素树 ── */
   .tree-scroll { flex:1; overflow:auto; padding:6px 0 18px; scrollbar-width:thin;
@@ -167,7 +181,8 @@
   .tab-badge.hot { color:#fff; border-color:transparent;
     background:linear-gradient(135deg,#fb7185,#f43f5e);
     box-shadow:0 0 0 3px rgba(251,113,133,.16), 0 2px 8px rgba(251,113,133,.4); }
-  #tab-console { display:flex; flex-direction:column; overflow:hidden; }
+  #tab-console { flex-direction:column; overflow:hidden; }
+  #tab-console.active { display:flex; }
   .console-bar { display:flex; align-items:center; gap:6px; flex-shrink:0; padding:7px 10px;
     background:var(--panel-2); border-bottom:1px solid var(--border); }
   /* 分段控制器：整组包在胶囊容器里，各级别带语义色圆点，激活态彩色渐变 */
@@ -301,11 +316,11 @@
       <div class="pane-head">
         <div class="tabs">
           <button class="tab active" data-t="props">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 4H4v16h16v-4M12 8h8M12 12h8M12 16h5"/></svg>
+            <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 4H4v16h16v-4M12 8h8M12 12h8M12 16h5"/></svg></span>
             属性
           </button>
           <button class="tab" data-t="console">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 7 5 5-5 5M13 17h6"/></svg>
+            <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 7 5 5-5 5M13 17h6"/></svg></span>
             控制台 <span class="tab-badge" id="log-badge">0</span>
           </button>
         </div>
