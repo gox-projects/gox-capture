@@ -196,6 +196,56 @@
   .bm-center small { display:block; color:var(--fg-3); font:9px/1.4 var(--ui); margin-top:2px; }
   .empty { color:var(--fg-3); font-size:12px; padding:16px 8px; text-align:center; font-family:var(--ui); }
 
+  /* ── 性能面板 ── */
+  #tab-perf { overflow:auto; }
+  .perf-wrap { padding:14px; display:flex; flex-direction:column; gap:14px; }
+  .perf-hero { display:flex; align-items:center; gap:16px; padding:16px 18px;
+    border:1px solid var(--border); border-radius:var(--r);
+    background:linear-gradient(135deg, var(--panel-2), var(--panel)); }
+  .perf-fps { position:relative; flex-shrink:0; }
+  .perf-fps .big { font:700 46px/1 var(--mono); letter-spacing:-2px;
+    color:var(--num); text-shadow:0 0 22px rgba(163,230,53,.25); }
+  .perf-fps .unit { font:600 11px/1 var(--ui); color:var(--fg-3);
+    letter-spacing:1.5px; margin-left:4px; }
+  .perf-fps .cap { font:10px/1 var(--ui); color:var(--fg-3); text-transform:uppercase;
+    letter-spacing:.8px; margin-top:6px; }
+  .perf-hero-meta { flex:1; display:grid; grid-template-columns:repeat(2,1fr); gap:8px 14px; }
+  .perf-meta { display:flex; flex-direction:column; gap:2px; }
+  .perf-meta .k { font:10px/1 var(--ui); color:var(--fg-3); text-transform:uppercase; letter-spacing:.5px; }
+  .perf-meta .v { font:600 14px/1.3 var(--mono); color:var(--fg); }
+  .perf-meta .v small { font-size:10px; color:var(--fg-3); font-weight:400; }
+  .perf-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .perf-card { padding:11px 12px; border:1px solid var(--border); border-radius:var(--r);
+    background:var(--panel-2); }
+  .perf-card .lab { font:10px/1 var(--ui); color:var(--fg-3); text-transform:uppercase;
+    letter-spacing:.5px; display:flex; align-items:center; gap:6px; }
+  .perf-card .lab i { width:7px; height:7px; border-radius:2px; display:inline-block; }
+  .perf-card .num { font:600 19px/1.3 var(--mono); margin-top:6px; color:var(--fg); }
+  .perf-card .num small { font-size:10px; color:var(--fg-3); font-weight:400; }
+  .perf-section { border:1px solid var(--border); border-radius:var(--r);
+    background:var(--panel-2); overflow:hidden; }
+  .perf-sec-head { display:flex; align-items:center; justify-content:space-between;
+    padding:9px 12px; border-bottom:1px solid var(--border-soft); }
+  .perf-sec-head .t { font:600 11px/1 var(--ui); color:var(--fg-2); text-transform:uppercase;
+    letter-spacing:.6px; }
+  .perf-sec-head .legend { display:flex; gap:12px; font:10px/1 var(--ui); color:var(--fg-3); }
+  .perf-sec-head .legend span { display:flex; align-items:center; gap:5px; }
+  .perf-sec-head .legend i { width:8px; height:8px; border-radius:2px; display:inline-block; }
+  .perf-chartbox { position:relative; padding:10px 12px 6px; }
+  .perf-chart { width:100%; height:110px; display:block; }
+  .perf-empty { padding:26px 12px; text-align:center; color:var(--fg-3); font-size:12px; }
+  .perf-empty b { color:var(--warn); }
+  .perf-table { width:100%; border-collapse:collapse; font:11px/1.4 var(--mono); }
+  .perf-table th { position:sticky; top:0; text-align:right; padding:7px 12px;
+    font:600 10px/1 var(--ui); color:var(--fg-3); text-transform:uppercase;
+    letter-spacing:.4px; background:var(--panel-2); border-bottom:1px solid var(--border); }
+  .perf-table th:first-child, .perf-table td:first-child { text-align:left; }
+  .perf-table td { padding:6px 12px; text-align:right; color:var(--fg-2);
+    border-bottom:1px solid var(--border-soft); }
+  .perf-table tr:last-child td { border-bottom:0; }
+  .perf-table .slow { color:var(--hl); font-weight:600; }
+  .perf-table .dim { color:var(--fg-3); }
+
   /* ── 控制台 ── */
   .tab-badge { display:inline-flex; align-items:center; justify-content:center; min-width:17px;
     font:600 10px/1 var(--mono); padding:2px 5px; border-radius:20px; margin-left:3px;
@@ -367,6 +417,10 @@
             <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 4H4v16h16v-4M12 8h8M12 12h8M12 16h5"/></svg></span>
             属性
           </button>
+          <button class="tab" data-t="perf">
+            <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18M7 15l4-5 3 3 5-7"/></svg></span>
+            性能
+          </button>
           <button class="tab" data-t="console">
             <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 7 5 5-5 5M13 17h6"/></svg></span>
             控制台 <span class="tab-badge" id="log-badge">0</span>
@@ -374,6 +428,39 @@
         </div>
       </div>
       <div class="tabbody active" id="tab-props"><div class="props" id="props"></div></div>
+      <div class="tabbody" id="tab-perf">
+        <div class="perf-wrap">
+          <div class="perf-hero">
+            <div class="perf-fps">
+              <div><span class="big" id="perf-fps">--</span><span class="unit">FPS</span></div>
+              <div class="cap">帧率 · 近 120 帧均值</div>
+            </div>
+            <div class="perf-hero-meta">
+              <div class="perf-meta"><span class="k">CPU 帧耗时 / 均值</span><span class="v" id="perf-cpu-avg">--<small> ms</small></span></div>
+              <div class="perf-meta"><span class="k">CPU 帧耗时 / 峰值</span><span class="v" id="perf-cpu-max">--<small> ms</small></span></div>
+              <div class="perf-meta"><span class="k">绘制图元 / 帧均值</span><span class="v" id="perf-prims">--</span></div>
+              <div class="perf-meta"><span class="k">采样帧数</span><span class="v" id="perf-samples">--</span></div>
+            </div>
+          </div>
+          <div class="perf-grid">
+            <div class="perf-card"><div class="lab"><i style="background:var(--num)"></i>CPU 帧耗时</div><div class="num" id="pc-cpu">--<small> ms</small></div></div>
+            <div class="perf-card"><div class="lab"><i style="background:var(--accent-2)"></i>帧间隔</div><div class="num" id="pc-iv">--<small> ms</small></div></div>
+            <div class="perf-card"><div class="lab"><i style="background:var(--tag)"></i>图元数</div><div class="num" id="pc-prims">--</div></div>
+            <div class="perf-card"><div class="lab"><i style="background:var(--val)"></i>文本数</div><div class="num" id="pc-texts">--</div></div>
+          </div>
+          <div class="perf-section">
+            <div class="perf-sec-head">
+              <span class="t">帧耗时曲线</span>
+              <span class="legend"><span><i style="background:var(--num)"></i>CPU ms</span><span><i style="background:var(--accent-2)"></i>帧间隔 ms</span></span>
+            </div>
+            <div class="perf-chartbox"><canvas class="perf-chart" id="perf-chart"></canvas></div>
+          </div>
+          <div class="perf-section">
+            <div class="perf-sec-head"><span class="t">逐帧明细</span><span class="legend" id="perf-count">-- 帧</span></div>
+            <div id="perf-table-wrap"></div>
+          </div>
+        </div>
+      </div>
       <div class="tabbody" id="tab-console">
         <div class="console-bar">
           <div class="log-filters" id="log-filters">
@@ -704,6 +791,7 @@ function switchTab(t) {
   document.querySelectorAll('#side-pane .tabbody').forEach(x => x.classList.remove('active'));
   document.getElementById('tab-'+t).classList.add('active');
   if (t === 'console') renderLogs();
+  if (t === 'perf') { renderPerf(); requestAnimationFrame(() => renderPerfChart(perfFrames)); }
 }
 document.querySelectorAll('#side-pane .tab[data-t]').forEach(t => t.onclick = () => switchTab(t.dataset.t));
 
@@ -749,6 +837,99 @@ async function pollAppLogs() {
   } catch (_) {}
 }
 if (LIVE) { setInterval(pollAppLogs, 600); pollAppLogs(); }
+
+/* ── 性能面板 ── */
+let perfFrames = [];
+let perfOn = false;
+const $ = id => document.getElementById(id);
+function fmt(v, d=1) { return Number(v||0).toFixed(d); }
+function renderPerfChart(frames) {
+  const cv = $('perf-chart'); if (!cv) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = cv.getBoundingClientRect();
+  if (!rect.width) return;
+  cv.width = Math.round(rect.width*dpr); cv.height = Math.round(rect.height*dpr);
+  const g = cv.getContext('2d'); g.scale(dpr,dpr);
+  const W = rect.width, H = rect.height, pad = {t:8,r:8,b:18,l:30};
+  const iw = W-pad.l-pad.r, ih = H-pad.t-pad.b;
+  g.clearRect(0,0,W,H);
+  if (!frames.length) return;
+  const maxV = Math.max(16, ...frames.map(f=>Math.max(f.cpu_ms||0, f.interval_ms||0))) * 1.15;
+  // 网格 + Y 轴刻度
+  g.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--border').trim() || '#252c3a';
+  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--fg-3').trim() || '#5f687c';
+  g.font = '9px var(--mono)'; g.textAlign = 'right';
+  for (let i=0;i<=3;i++) {
+    const y = pad.t + ih*(i/3);
+    g.beginPath(); g.moveTo(pad.l,y); g.lineTo(W-pad.r,y); g.stroke();
+    g.fillText(fmt(maxV*(1-i/3),0), pad.l-5, y+3);
+  }
+  const cs = getComputedStyle(document.documentElement);
+  const cCpu = cs.getPropertyValue('--num').trim() || '#a3e635';
+  const cIv  = cs.getPropertyValue('--accent-2').trim() || '#818cf8';
+  const plot = (key, color) => {
+    g.strokeStyle = color; g.lineWidth = 1.6; g.beginPath();
+    frames.forEach((f,i) => {
+      const x = pad.l + (frames.length===1?0:iw*i/(frames.length-1));
+      const y = pad.t + ih - ih*Math.min(1,(f[key]||0)/maxV);
+      i===0 ? g.moveTo(x,y) : g.lineTo(x,y);
+    });
+    g.stroke();
+  };
+  plot('interval_ms', cIv);
+  plot('cpu_ms', cCpu);
+  g.textAlign='left'; g.fillStyle=cCpu; g.fillText('CPU', pad.l+2, H-4);
+  g.fillStyle=cIv; g.fillText('间隔', pad.l+34, H-4);
+}
+function renderPerfTable(frames) {
+  const wrap = $('perf-table-wrap'); if (!wrap) return;
+  const rows = frames.slice().reverse().slice(0,40).map(f => {
+    const slow = (f.cpu_ms||0) > 16 ? ' slow' : '';
+    return `<tr><td class="dim">#${f.seq}</td><td class="${slow}">${fmt(f.cpu_ms,2)}</td>` +
+      `<td>${fmt(f.interval_ms,1)}</td><td>${f.prims}</td><td class="dim">${f.texts}</td>` +
+      `<td class="dim">${f.rebuilt?'重建':'沿用'}</td></tr>`;
+  }).join('');
+  wrap.innerHTML = `<table class="perf-table"><thead><tr><th>帧</th><th>CPU ms</th>` +
+    `<th>间隔 ms</th><th>图元</th><th>文本</th><th>类型</th></tr></thead><tbody>${rows}</tbody></table>`;
+  $('perf-count').textContent = frames.length + ' 帧';
+}
+function renderPerf() {
+  const hero = document.querySelector('.perf-hero');
+  if (!perfOn) {
+    if (hero) hero.innerHTML = '<div class="perf-empty" style="width:100%">' +
+      '<b>性能采样未启用</b><br>用 <code>GX_INSPECT=1</code> 启动应用并开启检查器连接后即可采集帧耗时 / 图元 / FPS。</div>';
+    return;
+  }
+  const s = window.__perfSummary || {};
+  $('perf-fps').textContent = s.fps ? fmt(s.fps,0) : '--';
+  $('perf-cpu-avg').innerHTML = fmt(s.cpu_avg_ms,2) + '<small> ms</small>';
+  $('perf-cpu-max').innerHTML = fmt(s.cpu_max_ms,2) + '<small> ms</small>';
+  $('perf-prims').textContent = fmt(s.prims_avg,0);
+  $('perf-samples').textContent = s.samples || 0;
+  const last = perfFrames[perfFrames.length-1] || {};
+  $('pc-cpu').innerHTML = fmt(last.cpu_ms,2) + '<small> ms</small>';
+  $('pc-iv').innerHTML = fmt(last.interval_ms,1) + '<small> ms</small>';
+  $('pc-prims').textContent = last.prims ?? '--';
+  $('pc-texts').textContent = last.texts ?? '--';
+  renderPerfChart(perfFrames);
+  renderPerfTable(perfFrames);
+}
+async function pollAppPerf() {
+  if (!LIVE) return;
+  try {
+    const r = await fetch('/api/perf?limit=120');
+    const j = await r.json();
+    if (j.enabled) {
+      perfOn = true;
+      perfFrames = Array.isArray(j.frames) ? j.frames : [];
+      window.__perfSummary = j.summary || {};
+    } else {
+      perfOn = false; perfFrames = [];
+    }
+    if (document.getElementById('tab-perf').classList.contains('active')) renderPerf();
+  } catch (_) {}
+}
+if (LIVE) { setInterval(pollAppPerf, 700); pollAppPerf(); }
 </script>
 </body>
 </html>

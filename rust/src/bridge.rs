@@ -68,6 +68,12 @@ impl Agent {
         let req = serde_json::json!({"cmd":"logs","since":since}).to_string();
         self.raw(&req)
     }
+
+    /// 拉取最近 N 帧性能采样。返回 {"enabled":bool,"summary":{..},"frames":[...]}。
+    pub fn perf(&self, limit: u32) -> Result<serde_json::Value, String> {
+        let req = serde_json::json!({"cmd":"perf","limit":limit}).to_string();
+        self.raw(&req)
+    }
 }
 
 /// 扫描本机默认位置，返回所有运行实例的 (pid, addr)。与 Go 侧 Discover 对齐。
