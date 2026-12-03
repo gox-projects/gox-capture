@@ -62,6 +62,12 @@ impl Agent {
         self.raw("{\"cmd\":\"clear\"}")?;
         Ok(())
     }
+
+    /// 增量拉取应用日志（seq > since）。返回 {"ok":true,"logs":[...]}。
+    pub fn logs(&self, since: u64) -> Result<serde_json::Value, String> {
+        let req = serde_json::json!({"cmd":"logs","since":since}).to_string();
+        self.raw(&req)
+    }
 }
 
 /// 扫描本机默认位置，返回所有运行实例的 (pid, addr)。与 Go 侧 Discover 对齐。

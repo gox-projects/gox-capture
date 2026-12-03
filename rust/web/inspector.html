@@ -208,6 +208,47 @@
   .shot-empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
     color:var(--fg-3); font-size:12px; text-align:center; }
 
+  /* ── 控制台 ── */
+  .tab-badge { font:10px/1 var(--mono); padding:2px 5px; border-radius:20px; margin-left:2px;
+    background:var(--panel-3); border:1px solid var(--border); color:var(--fg-3); }
+  .tab-badge.hot { color:var(--accent); border-color:var(--accent-dim); background:var(--accent-dim); }
+  #tab-console { display:flex; flex-direction:column; overflow:hidden; }
+  .console-bar { display:flex; align-items:center; gap:6px; flex-shrink:0; padding:7px 10px;
+    background:var(--panel-2); border-bottom:1px solid var(--border); }
+  .log-filters { display:flex; gap:2px; }
+  .log-filter { font-size:11px; padding:3px 9px; border-radius:6px; cursor:pointer;
+    border:1px solid transparent; background:transparent; color:var(--fg-3); transition:all var(--dur); }
+  .log-filter:hover { color:var(--fg-2); background:var(--hover); }
+  .log-filter.on { color:var(--fg); background:var(--panel-3); border-color:var(--border); }
+  .console-bar .spacer { flex:1; }
+  .console-search { width:140px; height:26px; padding:0 8px; border-radius:6px;
+    background:var(--bg); border:1px solid var(--border); outline:0; font-size:11px; }
+  .console-search:focus { border-color:var(--accent); }
+  .console-clear { width:26px; height:26px; }
+  .console-list { flex:1; overflow:auto; padding:5px 0; font:12px/1.6 var(--mono);
+    scrollbar-width:thin; scrollbar-color:var(--border) transparent; }
+  .log-row { display:flex; align-items:flex-start; gap:9px; padding:3px 12px;
+    border-bottom:1px solid var(--border-soft); transition:background var(--dur); }
+  .log-row:hover { background:var(--hover); }
+  .log-time { color:var(--fg-3); flex-shrink:0; font-size:11px; }
+  .log-level { flex-shrink:0; min-width:46px; text-align:center; font-size:10px; font-weight:600;
+    padding:1px 5px; border-radius:4px; letter-spacing:.4px; }
+  .log-level.log   { color:var(--fg-2);   background:var(--panel-3); }
+  .log-level.info  { color:var(--accent-2); background:rgba(129,140,248,.14); }
+  .log-level.warn  { color:var(--warn);   background:rgba(251,191,36,.12); }
+  .log-level.error { color:var(--hl);     background:rgba(251,113,133,.12); }
+  .log-level.debug { color:var(--fg-3);   background:var(--panel-3); }
+  .log-msg { color:var(--fg); word-break:break-word; white-space:pre-wrap; }
+  .log-row.warn .log-msg  { color:var(--warn); }
+  .log-row.error .log-msg { color:var(--hl); }
+  .log-src { margin-left:auto; color:var(--fg-3); font-size:10px; flex-shrink:0; padding-left:8px; }
+  .console-input-bar { display:flex; align-items:center; gap:8px; flex-shrink:0;
+    padding:8px 12px; border-top:1px solid var(--border); background:var(--panel-2); }
+  .console-input-bar .prompt { color:var(--accent); font:600 15px var(--mono); }
+  .console-input { flex:1; background:transparent; border:0; outline:0; font:12px var(--mono); color:var(--fg); }
+  .console-input::placeholder { color:var(--fg-3); }
+  .console-empty { color:var(--fg-3); font-family:var(--ui); text-align:center; padding:30px; font-size:12px; }
+
   /* ── 状态栏 ── */
   .statusbar { height:var(--status-h); flex-shrink:0; display:flex; align-items:center; gap:12px;
     padding:0 14px; background:var(--panel); border-top:1px solid var(--border);
@@ -284,6 +325,10 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-5 5-3-3-5 5"/></svg>
             截图
           </button>
+          <button class="tab" data-t="console">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 7 5 5-5 5M13 17h6"/></svg>
+            控制台 <span class="tab-badge" id="log-badge">0</span>
+          </button>
         </div>
         <span class="pane-tools">
           <button class="tool-btn" id="pick-btn" title="开启探测模式：鼠标变成准星，移到元素上即高亮，点击锁定并高亮遮罩">
@@ -299,6 +344,27 @@
           <img id="shot-img" style="display:none" alt="应用截图">
           <div id="overlay"></div>
           <div class="shot-empty" id="shot-empty" style="display:none">此快照未包含截图</div>
+        </div>
+      </div>
+      <div class="tabbody" id="tab-console">
+        <div class="console-bar">
+          <div class="log-filters" id="log-filters">
+            <button class="log-filter on" data-lv="all">全部</button>
+            <button class="log-filter" data-lv="log">log</button>
+            <button class="log-filter" data-lv="info">info</button>
+            <button class="log-filter" data-lv="warn">warn</button>
+            <button class="log-filter" data-lv="error">error</button>
+          </div>
+          <span class="spacer"></span>
+          <input class="console-search" id="log-search" placeholder="过滤日志…" autocomplete="off">
+          <button class="icon-btn console-clear" id="log-clear" title="清空日志">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+          </button>
+        </div>
+        <div class="console-list" id="console-list"></div>
+        <div class="console-input-bar">
+          <span class="prompt">›</span>
+          <input class="console-input" id="console-input" placeholder="输入日志后回车打印（local）…" autocomplete="off">
         </div>
       </div>
     </section>
@@ -577,6 +643,53 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && picking) pickBtn.onclick();
 });
 
+/* 控制台日志 */
+const consoleList = document.getElementById('console-list');
+const logBadge = document.getElementById('log-badge');
+const LEVELS = ['log','info','warn','error','debug'];
+let logs = [], logFilter = 'all';
+
+function pushLog(level, msg, src) {
+  const lv = LEVELS.includes(level) ? level : 'log';
+  const now = new Date();
+  const t = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}.${String(now.getMilliseconds()).padStart(3,'0')}`;
+  logs.push({ level: lv, msg: String(msg), src: src || 'inspect', time: t });
+  if (logs.length > 1000) logs = logs.slice(-1000);
+  renderLogs();
+}
+function renderLogs() {
+  const q = document.getElementById('log-search').value.toLowerCase();
+  const shown = logs.filter(l =>
+    (logFilter === 'all' || l.level === logFilter) &&
+    (!q || (`${l.level} ${l.msg} ${l.src}`).toLowerCase().includes(q)));
+  consoleList.innerHTML = shown.length
+    ? shown.map(l => `<div class="log-row ${l.level}">
+        <span class="log-time">${l.time}</span>
+        <span class="log-level ${l.level}">${l.level.toUpperCase()}</span>
+        <span class="log-msg">${esc(l.msg)}</span>
+        <span class="log-src">${esc(l.src)}</span></div>`).join('')
+    : `<div class="console-empty">暂无日志${LIVE ? '' : ' · 快照模式下可手动打印'}</div>`;
+  logBadge.textContent = logs.length;
+  logBadge.classList.toggle('hot', logs.some(l => l.level === 'error'));
+  consoleList.scrollTop = consoleList.scrollHeight;
+}
+document.getElementById('log-filters').addEventListener('click', ev => {
+  const b = ev.target.closest('.log-filter'); if (!b) return;
+  logFilter = b.dataset.lv;
+  document.querySelectorAll('.log-filter').forEach(x => x.classList.toggle('on', x === b));
+  renderLogs();
+});
+document.getElementById('log-search').oninput = renderLogs;
+document.getElementById('log-clear').onclick = () => { logs = []; renderLogs(); };
+document.getElementById('console-input').onkeydown = ev => {
+  if (ev.key !== 'Enter') return;
+  const inp = ev.target, v = inp.value.trim();
+  if (!v) return;
+  pushLog('log', v, 'local'); inp.value = '';
+};
+// 检查器自身事件也记为日志，便于回溯操作
+function trace(msg) { pushLog('info', msg, 'inspect'); }
+
 /* tabs / 搜索 / 展开折叠 */
 function switchTab(t) {
   document.querySelectorAll('#side-pane .tab[data-t]').forEach(x => x.classList.toggle('active', x.dataset.t === t));
@@ -584,6 +697,7 @@ function switchTab(t) {
   document.getElementById('tab-'+t).classList.add('active');
   pickBtn.classList.toggle('hide', t !== 'shot');
   if (t === 'shot') drawOverlay();
+  if (t === 'console') renderLogs();
 }
 document.querySelectorAll('#side-pane .tab[data-t]').forEach(t => t.onclick = () => switchTab(t.dataset.t));
 pickBtn.classList.add('hide'); // 默认属性 tab 隐藏拾取
@@ -612,6 +726,22 @@ document.getElementById('collapse-btn').onclick = () => allRows().forEach((r,i) 
 
 buildTree();
 if (DOC.tree.length) select(DOC.tree[0].index);
+pushLog('info', `gxinspect 就绪 · 后端 ${DOC.backend} · ${DOC.node_count} 节点 · ${LIVE ? '实时联动' : '快照'}模式`, 'inspect');
+if (!LIVE) pushLog('warn', '快照模式：仅显示检查器日志。用 gxinspect --live 联动应用可接收实时日志。', 'inspect');
+
+// live 模式：轮询运行中的应用日志（/api/logs?since=N）
+let logSince = 0;
+async function pollAppLogs() {
+  if (!LIVE) return;
+  try {
+    const r = await fetch('/api/logs?since=' + logSince);
+    const j = await r.json();
+    if (j.ok && Array.isArray(j.logs)) {
+      for (const l of j.logs) { pushLog(l.level, l.msg, l.src || 'app'); logSince = l.seq || logSince; }
+    }
+  } catch (_) {}
+}
+if (LIVE) { setInterval(pollAppLogs, 600); pollAppLogs(); }
 </script>
 </body>
 </html>

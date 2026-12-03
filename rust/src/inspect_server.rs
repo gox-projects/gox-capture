@@ -165,6 +165,18 @@ impl Server {
                         },
                         None => http_response("200 OK", "application/json", b"{\"ok\":true}"),
                     }
+                } else if let Some(since_s) = path.strip_prefix("/api/logs?since=") {
+                    let since = since_s.trim().parse::<u64>().unwrap_or(0);
+                    match api_agent.as_ref() {
+                        Some(a) => match a.logs(since) {
+                            Ok(v) => {
+                                let body = v.to_string();
+                                http_response("200 OK", "application/json", body.as_bytes())
+                            }
+                            Err(e) => json_error(&e),
+                        },
+                        None => http_response("200 OK", "application/json", b"{\"ok\":true,\"logs\":[]}"),
+                    }
                 } else {
                     http_response("404 Not Found", "text/plain", b"not found")
                 };
