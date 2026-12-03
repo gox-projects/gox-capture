@@ -101,6 +101,7 @@
 const DOC = /*__DOC__*/null;
 const IMG_DATA = /*__IMG__*/null;
 const VIEW = /*__VIEW__*/null;
+const LIVE = /*__LIVE__*/false; // true=联动运行中应用：点选转发给后端画蒙层
 
 const treeEl = document.getElementById('tree');
 const propsEl = document.getElementById('props');
@@ -172,7 +173,15 @@ function select(index) {
   selected = findEl(index); if (!selected) return;
   allRows().forEach(r => r.classList.toggle('sel', +r.dataset.index === index));
   renderProps(selected); drawOverlay();
+  // live 模式：把选中节点 id 转发给本地服务 → 运行中的应用在真实画面画蒙层。
+  if (LIVE && selected.id) {
+    fetch('/api/select?node=' + encodeURIComponent(selected.id)).catch(()=>{});
+  }
 }
+// 检查器页面关闭 → 通知后端清除蒙层（连接断开也会由 bridge 自动清）。
+window.addEventListener('beforeunload', () => {
+  if (LIVE) { try { navigator.sendBeacon('/api/clear'); } catch (_) {} }
+});
 
 function rectHTML(title, r) {
   if (!r) return '';
@@ -189,10 +198,10 @@ function renderProps(e) {
   if (e.text) h += `<div class="kv"><span class="k">text</span><span class="v">${esc(e.text)}</span></div>`;
   h += rectHTML('布局 rect (CSS px)', e.rect);
   h += rectHTML('裁剪 clip', e.clip);
-  h += `<h3>属性 props (${Object.keys(e.props).length})</h3>`;
-  for (const [k,v] of Object.entries(e.props))
+  h += `<h3>属性 props (${Object.keys(e.props || {}).length})</h3>`;
+  for (const [k,v] of Object.entries(e.props || {}))
     h += `<div class="kv"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`;
-  if (!Object.keys(e.props).length) h += `<div class="empty">无属性</div>`;
+  if (!Object.keys(e.props || {}).length) h += `<div class="empty">无属性</div>`;
   propsEl.innerHTML = h;
 }
 
@@ -264,7 +273,7 @@ searchEl.oninput = () => {
   const rows = allRows();
   rows.forEach(r => {
     const e = findEl(+r.dataset.index);
-    const hay = `${e.kind} ${e.name} ${e.text} ${JSON.stringify(e.props)}`.toLowerCase();
+    const hay = `${e.kind} ${e.name} ${e.text} ${JSON.stringify(e.props || {})}`.toLowerCase();
     r.classList.toggle('hidden', !hay.includes(q));
   });
 };

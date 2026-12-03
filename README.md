@@ -119,7 +119,25 @@ gxcap gif --rect 200,150,600,400 --duration 4 -o area.gif
 
 ## 元素检查器 gxinspect（DevTools 风格）
 
-用来 debug GX 应用的**元素结构、布局、样式**——类似浏览器控制台的 Elements 面板。数据来自 `gox-probe` 产出的**含树快照 JSON**（`-with_tree`），不侵入运行中的应用。
+用来 debug GX 应用的**元素结构、布局、样式**——类似浏览器控制台的 Elements 面板。两种模式：**离线快照**和**live 联动运行中应用**。
+
+### Live 联动模式（推荐，真实画面画蒙层）
+
+连到运行中的 GoX 应用，点元素时**应用在真实窗口画面里弹出蒙层**高亮该元素（暗化其余区域、挖空选中区、描边 + 四角标 + 标签）；关掉检查器，蒙层自动消失。蒙层由应用渲染后端内部绘制，坐标取运行时显示盒，天然对齐 DPI/缩放。详见 [gox-backend/rust/INSPECTOR.md](https://github.com/gox-projects/gox-backend/blob/main/rust/INSPECTOR.md)。
+
+```bash
+# 终端 1：启动应用并开启调试桥（仅 GX_INSPECT=1 时有端口/开销）
+GX_INSPECT=1 go run ./go/cmd/inspectdemo     # 在 gox-backend/rust 仓库
+
+# 终端 2：检查器自动发现并连接
+goxinspect --live
+goxinspect --list-agents                      # 列出运行中的可检查应用
+goxinspect --live --agent 127.0.0.1:xxxx      # 指定地址
+```
+
+### 离线快照模式
+
+数据来自 `gox-probe` 产出的**含树快照 JSON**（`-with_tree`），不侵入运行中的应用。
 
 ```bash
 # 1. 用 gox-probe 生成含树快照（在 gox / gox-sample 仓库）
@@ -154,3 +172,5 @@ python3 -m unittest discover -s tests -v && bash tests/e2e_xvfb.sh
 ```
 
 端到端脚本会在 Xvfb 虚拟屏起真实 xterm 窗口，跑通窗口探测 → 定位 → 4 种截图 → 录视频 → 录 GIF，并校验产物（尺寸、帧数、编码）；元素检查器脚本用浏览器验证树/属性/高亮/拾取/搜索。两版探测结果已对齐（同一窗口均报 `120,80 484x316`）。
+
+**Live 联动蒙层**的端到端验证在 `gox-backend/rust` 仓库：`bash tests/e2e_inspector.sh`，跑通离屏蒙层像素断言 → 真实窗口点选出蒙层 → 关掉检查器蒙层自动消失。
