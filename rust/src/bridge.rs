@@ -80,6 +80,29 @@ impl Agent {
         let req = serde_json::json!({"cmd":"repaint","on":on}).to_string();
         self.raw(&req)
     }
+
+    /// 读节点生效属性。返回 {"ok":true,"node":..,"props":{..}}。
+    pub fn props(&self, node: &str) -> Result<serde_json::Value, String> {
+        let req = serde_json::json!({"cmd":"props","node":node}).to_string();
+        self.raw(&req)
+    }
+
+    /// 实时编辑节点属性。返回 {"ok":bool,"node":..,"key":..,"value":..}。
+    pub fn set_prop(&self, node: &str, key: &str, value: &str) -> Result<serde_json::Value, String> {
+        let req = serde_json::json!({"cmd":"setprop","node":node,"key":key,"value":value}).to_string();
+        self.raw(&req)
+    }
+
+    /// 撤销单个属性编辑。
+    pub fn clear_prop(&self, node: &str, key: &str) -> Result<serde_json::Value, String> {
+        let req = serde_json::json!({"cmd":"clearprop","node":node,"key":key}).to_string();
+        self.raw(&req)
+    }
+
+    /// 撤销全部属性编辑。
+    pub fn clear_all_props(&self) -> Result<serde_json::Value, String> {
+        self.raw("{\"cmd\":\"clearallprops\"}")
+    }
 }
 
 /// 扫描本机默认位置，返回所有运行实例的 (pid, addr)。与 Go 侧 Discover 对齐。
@@ -144,11 +167,14 @@ pub fn snapshot_from_boxes(boxes_json: &str) -> Result<(String, String), String>
             "border": edges("border"),
             "margin": edges("margin"),
         });
+        // 完整属性：后端 debug_boxes_json 已导出 props（含编辑覆盖后的生效值），
+        // 供前端属性面板展示与实时编辑。非 live 快照走 inspect.rs 的 parse_props。
+        let props = b.get("props").cloned().unwrap_or(serde_json::json!({}));
         tree.push(serde_json::json!({
             "id": nid.to_string(),
             "kind": kind,
             "name": label,
-            "props": {},
+            "props": props,
             "rect": rect,
             "box": box_model,
         }));

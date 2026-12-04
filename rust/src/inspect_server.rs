@@ -41,6 +41,21 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// 从 URL 的 query 串里取一个参数并百分号解码；找不到返回空串。
+fn query_param(path: &str, name: &str) -> String {
+    let q = match path.split_once('?') {
+        Some((_, q)) => q,
+        None => return String::new(),
+    };
+    let prefix = format!("{name}=");
+    for pair in q.split('&') {
+        if let Some(v) = pair.strip_prefix(&prefix) {
+            return percent_decode(v);
+        }
+    }
+    String::new()
+}
+
 fn json_error(msg: &str) -> Vec<u8> {
     let body = serde_json::json!({"ok":false,"error":msg}).to_string();
     http_response("200 OK", "application/json", body.as_bytes())
@@ -130,6 +145,56 @@ impl Server {
                             Err(e) => json_error(&e),
                         },
                         None => http_response("200 OK", "application/json", b"{\"ok\":true,\"on\":false}"),
+                    }
+                } else if path.starts_with("/api/props?") {
+                    let node = query_param(path, "node");
+                    match api_agent.as_ref() {
+                        Some(a) => match a.props(&node) {
+                            Ok(v) => {
+                                let body = v.to_string();
+                                http_response("200 OK", "application/json", body.as_bytes())
+                            }
+                            Err(e) => json_error(&e),
+                        },
+                        None => http_response("200 OK", "application/json", b"{\"ok\":true,\"props\":{}}"),
+                    }
+                } else if path.starts_with("/api/setprop?") {
+                    let node = query_param(path, "node");
+                    let key = query_param(path, "key");
+                    let value = query_param(path, "value");
+                    match api_agent.as_ref() {
+                        Some(a) => match a.set_prop(&node, &key, &value) {
+                            Ok(v) => {
+                                let body = v.to_string();
+                                http_response("200 OK", "application/json", body.as_bytes())
+                            }
+                            Err(e) => json_error(&e),
+                        },
+                        None => http_response("200 OK", "application/json", b"{\"ok\":true}"),
+                    }
+                } else if path.starts_with("/api/clearprop?") {
+                    let node = query_param(path, "node");
+                    let key = query_param(path, "key");
+                    match api_agent.as_ref() {
+                        Some(a) => match a.clear_prop(&node, &key) {
+                            Ok(v) => {
+                                let body = v.to_string();
+                                http_response("200 OK", "application/json", body.as_bytes())
+                            }
+                            Err(e) => json_error(&e),
+                        },
+                        None => http_response("200 OK", "application/json", b"{\"ok\":true}"),
+                    }
+                } else if path == "/api/clearallprops" {
+                    match api_agent.as_ref() {
+                        Some(a) => match a.clear_all_props() {
+                            Ok(v) => {
+                                let body = v.to_string();
+                                http_response("200 OK", "application/json", body.as_bytes())
+                            }
+                            Err(e) => json_error(&e),
+                        },
+                        None => http_response("200 OK", "application/json", b"{\"ok\":true}"),
                     }
                 } else if let Some(since_s) = path.strip_prefix("/api/logs?since=") {
                     let since = since_s.trim().parse::<u64>().unwrap_or(0);
