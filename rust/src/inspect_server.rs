@@ -231,6 +231,29 @@ impl Server {
                         },
                         None => http_response("200 OK", "application/json", b"{\"ok\":true,\"enabled\":false,\"frames\":[]}"),
                     }
+                } else if let Some(limit_s) = path.strip_prefix("/api/mem?limit=") {
+                    let limit = limit_s.trim().parse::<u32>().unwrap_or(120);
+                    match api_agent.as_ref() {
+                        Some(a) => match a.mem(limit) {
+                            Ok(v) => {
+                                let body = v.to_string();
+                                http_response("200 OK", "application/json", body.as_bytes())
+                            }
+                            Err(e) => json_error(&e),
+                        },
+                        None => http_response("200 OK", "application/json", b"{\"ok\":true,\"enabled\":false,\"samples\":[]}"),
+                    }
+                } else if path == "/api/mem" {
+                    match api_agent.as_ref() {
+                        Some(a) => match a.mem(120) {
+                            Ok(v) => {
+                                let body = v.to_string();
+                                http_response("200 OK", "application/json", body.as_bytes())
+                            }
+                            Err(e) => json_error(&e),
+                        },
+                        None => http_response("200 OK", "application/json", b"{\"ok\":true,\"enabled\":false,\"samples\":[]}"),
+                    }
                 } else {
                     http_response("404 Not Found", "text/plain", b"not found")
                 };

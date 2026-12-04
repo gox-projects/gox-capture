@@ -256,6 +256,13 @@
   .perf-table tr:last-child td { border-bottom:0; }
   .perf-table .slow { color:var(--hl); font-weight:600; }
   .perf-table .dim { color:var(--fg-3); }
+  /* 内存面板：Go 堆明细两列网格 */
+  .mem-go-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .mem-go-item { padding:9px 11px; border:1px solid var(--border-soft); border-radius:7px;
+    background:var(--panel-2); }
+  .mem-go-item .k { display:block; font:10px/1.3 var(--ui); color:var(--fg-3); }
+  .mem-go-item .v { display:block; margin-top:3px; font:600 14px/1.2 var(--mono); color:var(--fg); }
+  .mem-go-item .v small { font:10px var(--ui); color:var(--fg-3); }
   /* 重绘闪烁开关 */
   .perf-flash { display:flex; align-items:center; gap:12px; padding:11px 14px;
     border:1px solid var(--border); border-radius:var(--r); background:var(--panel-2); }
@@ -448,6 +455,10 @@
             <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18M7 15l4-5 3 3 5-7"/></svg></span>
             性能
           </button>
+          <button class="tab" data-t="mem">
+            <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16M7 7v10M12 7v10M17 7v10"/></svg></span>
+            内存
+          </button>
           <button class="tab" data-t="console">
             <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 7 5 5-5 5M13 17h6"/></svg></span>
             控制台 <span class="tab-badge" id="log-badge">0</span>
@@ -492,6 +503,43 @@
           <div class="perf-section">
             <div class="perf-sec-head"><span class="t">逐帧明细</span><span class="legend" id="perf-count">-- 帧</span></div>
             <div id="perf-table-wrap"></div>
+          </div>
+        </div>
+      </div>
+      <div class="tabbody" id="tab-mem">
+        <div class="perf-wrap" id="mem-wrap">
+          <div class="perf-hero">
+            <div class="perf-fps">
+              <div><span class="big" id="mem-rss">--</span><span class="unit">MB</span></div>
+              <div class="cap">进程常驻内存 · RSS</div>
+            </div>
+            <div class="perf-hero-meta">
+              <div class="perf-meta"><span class="k">窗口内峰值 RSS</span><span class="v" id="mem-rss-peak">--<small> MB</small></span></div>
+              <div class="perf-meta"><span class="k">窗口内增量</span><span class="v" id="mem-rss-delta">--<small> MB</small></span></div>
+              <div class="perf-meta"><span class="k">采样点数</span><span class="v" id="mem-samples">--</span></div>
+              <div class="perf-meta"><span class="k">采样间隔</span><span class="v">500<small> ms</small></span></div>
+            </div>
+          </div>
+          <div class="perf-grid">
+            <div class="perf-card"><div class="lab"><i style="background:var(--num)"></i>进程 RSS</div><div class="num" id="mc-rss">--<small> MB</small></div></div>
+            <div class="perf-card"><div class="lab"><i style="background:var(--accent-2)"></i>Go 堆分配</div><div class="num" id="mc-heap">--<small> MB</small></div></div>
+            <div class="perf-card"><div class="lab"><i style="background:var(--tag)"></i>场景节点数</div><div class="num" id="mc-nodes">--</div></div>
+            <div class="perf-card"><div class="lab"><i style="background:var(--val)"></i>GC 次数</div><div class="num" id="mc-gc">--</div></div>
+          </div>
+          <div class="perf-section">
+            <div class="perf-sec-head">
+              <span class="t">内存趋势</span>
+              <span class="legend"><span><i style="background:var(--num)"></i>RSS MB</span><span><i style="background:var(--tag)"></i>节点数</span></span>
+            </div>
+            <div class="perf-chartbox"><canvas class="perf-chart" id="mem-chart"></canvas></div>
+          </div>
+          <div class="perf-section">
+            <div class="perf-sec-head"><span class="t">Go runtime 堆明细</span><span class="legend" id="mem-go-meta">--</span></div>
+            <div id="mem-go-wrap"></div>
+          </div>
+          <div class="perf-section">
+            <div class="perf-sec-head"><span class="t">逐样本明细</span><span class="legend" id="mem-count">-- 样本</span></div>
+            <div id="mem-table-wrap"></div>
           </div>
         </div>
       </div>
@@ -895,6 +943,7 @@ function switchTab(t) {
   document.getElementById('tab-'+t).classList.add('active');
   if (t === 'console') renderLogs();
   if (t === 'perf') { renderPerf(); requestAnimationFrame(() => renderPerfChart(perfFrames)); }
+  if (t === 'mem') { renderMem(); requestAnimationFrame(() => renderMemChart(memSamples)); }
 }
 document.querySelectorAll('#side-pane .tab[data-t]').forEach(t => t.onclick = () => switchTab(t.dataset.t));
 
@@ -1052,6 +1101,119 @@ if (LIVE) { setInterval(pollAppPerf, 700); pollAppPerf(); }
     } catch (_) {}
   });
 })();
+
+/* ── 内存面板 ──
+ * 数据：Rust 侧 500ms 节流采样 RSS + 场景树节点数（仅 GX_INSPECT=1），
+ *       Go 侧查询时补 runtime.MemStats。面板激活才渲染，曲线复用 perf 画法。 */
+let memSamples = [];
+let memOn = false;
+function fmtMB(kb) { return (Number(kb||0)/1024).toFixed(1); }
+function renderMemChart(samples) {
+  const cv = $('mem-chart'); if (!cv) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = cv.getBoundingClientRect();
+  if (!rect.width) return;
+  cv.width = Math.round(rect.width*dpr); cv.height = Math.round(rect.height*dpr);
+  const g = cv.getContext('2d'); g.scale(dpr,dpr);
+  const W = rect.width, H = rect.height, pad = {t:8,r:8,b:18,l:34};
+  const iw = W-pad.l-pad.r, ih = H-pad.t-pad.b;
+  g.clearRect(0,0,W,H);
+  if (!samples.length) return;
+  const cs = getComputedStyle(document.documentElement);
+  const border = cs.getPropertyValue('--border').trim() || '#252c3a';
+  const fg3 = cs.getPropertyValue('--fg-3').trim() || '#5f687c';
+  const cRss = cs.getPropertyValue('--num').trim() || '#a3e635';
+  const cNode = cs.getPropertyValue('--tag').trim() || '#7dd3fc';
+  const maxRss = Math.max(1, ...samples.map(s=>s.rss_kb/1024)) * 1.15;
+  const maxNode = Math.max(1, ...samples.map(s=>s.nodes||0)) * 1.15;
+  g.strokeStyle = border; g.fillStyle = fg3;
+  g.font = '9px var(--mono)'; g.textAlign = 'right';
+  for (let i=0;i<=3;i++) {
+    const y = pad.t + ih*(i/3);
+    g.beginPath(); g.moveTo(pad.l,y); g.lineTo(W-pad.r,y); g.stroke();
+    g.fillText(fmt(maxRss*(1-i/3),0), pad.l-5, y+3);
+  }
+  const plot = (val, max, color) => {
+    g.strokeStyle = color; g.lineWidth = 1.6; g.beginPath();
+    samples.forEach((s,i) => {
+      const x = pad.l + (samples.length===1?0:iw*i/(samples.length-1));
+      const y = pad.t + ih - ih*Math.min(1,val(s)/max);
+      i===0 ? g.moveTo(x,y) : g.lineTo(x,y);
+    });
+    g.stroke();
+  };
+  plot(s=>s.nodes||0, maxNode, cNode);   // 节点数先画（副线）
+  plot(s=>s.rss_kb/1024, maxRss, cRss);  // RSS 主线
+  g.textAlign='left'; g.fillStyle=cRss; g.fillText('RSS MB', pad.l+2, H-4);
+  g.fillStyle=cNode; g.fillText('节点', pad.l+58, H-4);
+}
+function renderMemGo(go) {
+  const wrap = $('mem-go-wrap'); if (!wrap) return;
+  if (!go) { wrap.innerHTML = '<div class="empty">无 Go 运行时数据</div>'; $('mem-go-meta').textContent='--'; return; }
+  const items = [
+    ['堆已分配', go.heap_alloc_mb, 'MB'], ['堆系统申请', go.heap_sys_mb, 'MB'],
+    ['堆空闲', go.heap_idle_mb, 'MB'], ['堆使用中', go.heap_inuse_mb, 'MB'],
+    ['栈使用', go.stack_mb, 'MB'], ['系统总内存', go.sys_mb, 'MB'],
+    ['累计分配', go.total_alloc_mb, 'MB'], ['GC 次数', go.num_gc, ''],
+    ['Goroutine', go.goroutines, ''],
+  ];
+  wrap.innerHTML = '<div class="mem-go-grid">' + items.map(([k,v,u]) =>
+    `<div class="mem-go-item"><span class="k">${k}</span><span class="v">${v ?? '--'}${u?'<small> '+u+'</small>':''}</span></div>`
+  ).join('') + '</div>';
+  $('mem-go-meta').textContent = 'GC ' + (go.num_gc ?? '--') + ' 次 · Goroutine ' + (go.goroutines ?? '--');
+}
+function renderMemTable(samples) {
+  const wrap = $('mem-table-wrap'); if (!wrap) return;
+  const rows = samples.slice().reverse().slice(0,40).map(s => {
+    const t = (s.t_ms/1000).toFixed(1);
+    return `<tr><td class="dim">#${s.seq}</td><td class="dim">${t}s</td>` +
+      `<td>${fmtMB(s.rss_kb)}</td><td>${s.nodes}</td></tr>`;
+  }).join('');
+  wrap.innerHTML = `<table class="perf-table"><thead><tr><th>样本</th><th>时刻</th>` +
+    `<th>RSS MB</th><th>节点数</th></tr></thead><tbody>${rows}</tbody></table>`;
+  $('mem-count').textContent = samples.length + ' 样本';
+}
+function renderMem() {
+  if (!memOn) {
+    const wrap = $('mem-wrap');
+    if (wrap) wrap.innerHTML = '<div class="perf-empty" style="width:100%">' +
+      '<b>内存采样未启用</b><br>用 <code>GX_INSPECT=1</code> 启动应用并开启检查器连接后，' +
+      '每 500ms 采样一次进程 RSS 与场景树节点数（含 Go 堆快照）。发布路径零开销。</div>';
+    return;
+  }
+  const s = window.__memSummary || {};
+  $('mem-rss').textContent = fmtMB(s.rss_kb);
+  $('mem-rss-peak').innerHTML = fmtMB(s.rss_peak_kb) + '<small> MB</small>';
+  const d = s.rss_delta_kb || 0;
+  $('mem-rss-delta').innerHTML = (d>=0?'+':'') + fmtMB(Math.abs(d)) + '<small> MB</small>';
+  $('mem-samples').textContent = s.samples || 0;
+  const last = memSamples[memSamples.length-1] || {};
+  $('mc-rss').innerHTML = fmtMB(last.rss_kb) + '<small> MB</small>';
+  const go = window.__memGo || {};
+  $('mc-heap').innerHTML = (go.heap_alloc_mb ?? '--') + '<small> MB</small>';
+  $('mc-nodes').textContent = last.nodes ?? '--';
+  $('mc-gc').textContent = go.num_gc ?? '--';
+  renderMemChart(memSamples);
+  renderMemGo(go);
+  renderMemTable(memSamples);
+}
+async function pollAppMem() {
+  if (!LIVE) return;
+  try {
+    const r = await fetch('/api/mem?limit=120');
+    const j = await r.json();
+    if (j.enabled) {
+      memOn = true;
+      memSamples = Array.isArray(j.samples) ? j.samples : [];
+      window.__memSummary = j.summary || {};
+      window.__memGo = j.go || {};
+    } else {
+      memOn = false; memSamples = []; window.__memGo = {};
+    }
+    if (document.getElementById('tab-mem').classList.contains('active')) renderMem();
+  } catch (_) {}
+}
+if (LIVE) { setInterval(pollAppMem, 1000); pollAppMem(); }
 </script>
 </body>
 </html>
