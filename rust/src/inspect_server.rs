@@ -119,6 +119,18 @@ impl Server {
                         },
                         None => http_response("200 OK", "application/json", b"{\"ok\":true}"),
                     }
+                } else if let Some(on_s) = path.strip_prefix("/api/repaint?on=") {
+                    let on = on_s.trim() == "1" || on_s.trim() == "true";
+                    match api_agent.as_ref() {
+                        Some(a) => match a.repaint(on) {
+                            Ok(v) => {
+                                let body = v.to_string();
+                                http_response("200 OK", "application/json", body.as_bytes())
+                            }
+                            Err(e) => json_error(&e),
+                        },
+                        None => http_response("200 OK", "application/json", b"{\"ok\":true,\"on\":false}"),
+                    }
                 } else if let Some(since_s) = path.strip_prefix("/api/logs?since=") {
                     let since = since_s.trim().parse::<u64>().unwrap_or(0);
                     match api_agent.as_ref() {

@@ -74,6 +74,12 @@ impl Agent {
         let req = serde_json::json!({"cmd":"perf","limit":limit}).to_string();
         self.raw(&req)
     }
+
+    /// 开关重绘闪烁（变化节点闪绿淡出）。返回 {"ok":true,"on":bool}。
+    pub fn repaint(&self, on: bool) -> Result<serde_json::Value, String> {
+        let req = serde_json::json!({"cmd":"repaint","on":on}).to_string();
+        self.raw(&req)
+    }
 }
 
 /// 扫描本机默认位置，返回所有运行实例的 (pid, addr)。与 Go 侧 Discover 对齐。

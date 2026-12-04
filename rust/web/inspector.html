@@ -245,6 +245,22 @@
   .perf-table tr:last-child td { border-bottom:0; }
   .perf-table .slow { color:var(--hl); font-weight:600; }
   .perf-table .dim { color:var(--fg-3); }
+  /* 重绘闪烁开关 */
+  .perf-flash { display:flex; align-items:center; gap:12px; padding:11px 14px;
+    border:1px solid var(--border); border-radius:var(--r); background:var(--panel-2); }
+  .perf-flash .pf-info { flex:1; min-width:0; }
+  .perf-flash .pf-title { display:flex; align-items:center; gap:7px; font:600 12px/1.3 var(--ui); color:var(--fg); }
+  .perf-flash .pf-title i { width:9px; height:9px; border-radius:2px; background:#34d399;
+    box-shadow:0 0 8px rgba(52,211,153,.5); }
+  .perf-flash .pf-desc { font:10px/1.4 var(--ui); color:var(--fg-3); margin-top:3px; }
+  .pf-switch { position:relative; flex-shrink:0; width:38px; height:21px; border-radius:20px;
+    border:1px solid var(--border); background:var(--panel-3); cursor:pointer;
+    transition:all var(--dur); padding:0; }
+  .pf-switch::after { content:""; position:absolute; top:2px; left:2px; width:15px; height:15px;
+    border-radius:50%; background:var(--fg-3); transition:all var(--dur); }
+  .pf-switch.on { background:linear-gradient(135deg,#34d399,#10b981); border-color:transparent; }
+  .pf-switch.on::after { left:19px; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+  .pf-switch:disabled { opacity:.4; cursor:not-allowed; }
 
   /* ── 控制台 ── */
   .tab-badge { display:inline-flex; align-items:center; justify-content:center; min-width:17px;
@@ -430,6 +446,13 @@
       <div class="tabbody active" id="tab-props"><div class="props" id="props"></div></div>
       <div class="tabbody" id="tab-perf">
         <div class="perf-wrap">
+          <div class="perf-flash">
+            <div class="pf-info">
+              <div class="pf-title"><i></i>重绘闪烁 · Paint Flashing</div>
+              <div class="pf-desc">开启后，发生重绘的节点会在应用窗口闪绿淡出，用于定位「哪块区域在持续重绘」（需以 GX_INSPECT=1 启动应用）。</div>
+            </div>
+            <button class="pf-switch" id="pf-switch" title="开关重绘闪烁" aria-label="开关重绘闪烁"></button>
+          </div>
           <div class="perf-hero">
             <div class="perf-fps">
               <div><span class="big" id="perf-fps">--</span><span class="unit">FPS</span></div>
@@ -930,6 +953,25 @@ async function pollAppPerf() {
   } catch (_) {}
 }
 if (LIVE) { setInterval(pollAppPerf, 700); pollAppPerf(); }
+
+/* ── 重绘闪烁开关 ── */
+(function(){
+  const sw = $('pf-switch'); if (!sw) return;
+  let flashOn = false;
+  if (!LIVE) { sw.disabled = true; sw.title = '仅联动运行中应用时可用（以 GX_INSPECT=1 启动）'; }
+  sw.addEventListener('click', async () => {
+    if (!LIVE || sw.disabled) return;
+    const next = !flashOn;
+    try {
+      const r = await fetch('/api/repaint?on=' + (next ? '1' : '0'));
+      const j = await r.json();
+      if (j.ok) {
+        flashOn = !!j.on;
+        sw.classList.toggle('on', flashOn);
+      }
+    } catch (_) {}
+  });
+})();
 </script>
 </body>
 </html>
